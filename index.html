@@ -810,9 +810,9 @@ RENDER.users=()=>{
   $('#v-users').innerHTML=`<div class="vhead"><div><h2>المستخدمون والصلاحيات</h2><p>أضف مستخدمين وحدّد صلاحياتهم — يدخلون فوراً بالبريد وكلمة المرور بدون تأكيد إيميل</p></div></div>
     <div class="grid2">
       <div class="card"><div class="ch"><h3>إضافة مستخدم</h3></div><div class="cb">
-        <div class="fld"><label>الاسم</label><input id="uName" placeholder="اسم الموظفة أو المشرف"></div>
-        <div class="fld"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" placeholder="name@example.com"></div>
-        <div class="fld"><label>كلمة المرور</label><input id="uPass" type="text" dir="ltr" placeholder="6 أحرف على الأقل"></div>
+        <div class="fld"><label>الاسم</label><input id="uName" autocomplete="off" name="u_nm_nofill" placeholder="اسم الموظفة أو المشرف"></div>
+        <div class="fld"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" autocomplete="off" name="u_em_nofill" readonly onfocus="this.removeAttribute('readonly')" placeholder="name@example.com"></div>
+        <div class="fld"><label>كلمة المرور</label><input id="uPass" type="text" dir="ltr" autocomplete="new-password" name="u_pw_nofill" readonly onfocus="this.removeAttribute('readonly')" placeholder="6 أحرف على الأقل"></div>
         <div class="fld"><label>الصلاحية</label><select id="uRole"><option value="employee">موظفة</option><option value="supervisor">مشرف/ة</option><option value="admin">مدير (كامل الصلاحيات)</option></select></div>
         <button class="btn ok" style="width:100%" onclick="createUserAdmin()">+ إنشاء المستخدم</button>
         <div id="uMsg" style="margin-top:11px;font-size:12.5px;font-weight:700;line-height:1.6"></div>
@@ -834,12 +834,12 @@ async function createUserAdmin(){const name=$('#uName').value.trim(),email=$('#u
   setTimeout(loadUsers,700);}
 async function updateRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error){toast('تعذّر تغيير الصلاحية: '+error.message,'abs');}else{toast('تم تحديث الصلاحية → '+(ROLEAR[role]||role),'ok');loadUsers();}}
 async function ensureEMP(){ if(!EMP.length){const{data}=await sb.from('employees').select('id,name,company,phone,shift,rest_day').order('shift').order('name');EMP=data||[];} }
-RENDER.employees=async()=>{ await ensureEMP(); drawEmpShell(); };
+RENDER.employees=async()=>{ EMPQ=''; await ensureEMP(); drawEmpShell(); };
 function empShifts(){return [{id:0,name:'الكل'},{id:1,name:'الوردية الأولى'},{id:2,name:'الوردية الثانية'},{id:3,name:'الوردية الثالثة'}];}
 function drawEmpShell(){const sh=empShifts();
   $('#v-employees').innerHTML=`<div class="vhead"><div><h2>ملف الموظفين</h2><p>كل الموظفين مرتّبين حسب الوردية — اسحب الكشف أو ارفع كشف الحضور والانصراف</p></div></div>
     <div class="capbar" style="flex-wrap:wrap;gap:10px;margin-bottom:14px">
-      <input id="empSearch" value="${EMPQ}" oninput="EMPQ=this.value;fillEmp()" placeholder="بحث بالاسم…" style="flex:1;min-width:160px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:11px;padding:10px 13px;font-family:inherit">
+      <input id="empSearch" type="search" name="emp_q_nofill" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" value="${EMPQ}" oninput="EMPQ=this.value;fillEmp()" placeholder="بحث بالاسم…" style="flex:1;min-width:160px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:11px;padding:10px 13px;font-family:inherit">
       <button class="btn ok" onclick="exportEmployees()">⬇ سحب كشف (Excel)</button>
       <label class="btn" style="background:rgba(90,166,255,.12);border:1px solid rgba(90,166,255,.35);color:var(--wc);cursor:pointer;display:inline-flex;align-items:center">⬆ رفع كشف الحضور<input type="file" accept=".csv,.txt" style="display:none" onchange="importAttendance(this.files[0]);this.value=''"></label>
     </div>

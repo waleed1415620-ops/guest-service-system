@@ -768,10 +768,14 @@ function addStaffMap(){const ph=digits(normPhone((($('#smPhone')||{}).value||'')
 function delStaffMap(ph){if(SETTINGS.waStaffMap){delete SETTINGS.waStaffMap[ph];saveSettings();RENDER.messages();toast('تم حذف الربط','ok');}}
 let WAREQS=[];
 async function loadWAReqs(){try{const r=await sb.from('wa_requests').select('*').order('created_at',{ascending:false}).limit(60);WAREQS=r.data||[];}catch(e){WAREQS=[];}}
-async function waApprove(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'approved'}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}const tAr=WTYPE[r.type]||r.type;waSend(r.emp_phone,`✅ تمت الموافقة على طلبك (${tAr}) — بالتوفيق.`,null,null,nm);
-  // ضع الموظفة خارج الموقع وشغّل التايمر في الرئيسية
+function waDurFor(t){return (SETTINGS.waDur&&SETTINGS.waDur[t])||SETTINGS.dur||45;}
+async function waApprove(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);const slot=findStaffSlot(nm);const durMin=waDurFor(r.type);const me=(document.querySelector('#btnProfile .n')||{}).textContent||'المشرف';
+  try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'approved',loc:slot?slot.loc:'',approved_by:me,approver_role:CURRENT_ROLE,dur_min:durMin}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}
+  const tAr=WTYPE[r.type]||r.type;
+  const mtpl=(SETTINGS.waMsg&&SETTINGS.waMsg.approve)||'✅ تمت الموافقة على طلبك ({type}).\nلا تتجاوز المدة ({dur} دقيقة) وإلا سيتم تسجيلك انسحاب.\nبالتوفيق 🌟';
+  waSend(r.emp_phone,mtpl.replace('{type}',tAr).replace('{dur}',durMin),null,null,nm);
   const k=r.type==='break'?'brk':r.type==='wc'?'wc':r.type==='leave'?'exc':null;
-  if(k){const slot=findStaffSlot(nm);if(slot){const wk=LW(),cs=curShift();setStatRaw(wk,cs,slot.li,slot.si,k);OUTAT[sk(wk,cs,slot.li,slot.si)]=new Date().toISOString();try{RENDER.dashboard();}catch(e){}try{updateBadges();}catch(e){}pushLive();toast('تمت الموافقة على '+nm+' — خرجت من '+slot.loc+' والتايمر يعد ✓','wa');}else{toast('تمت الموافقة على '+nm+' ✓ (غير مدرجة في وردية اليوم فلم تُحتسب بخارج الموقع)','wa');}}else{toast('تمت الموافقة على '+nm+' ✓','wa');}
+  if(k&&slot){const wk=LW(),cs=curShift();setStatRaw(wk,cs,slot.li,slot.si,k);OUTAT[sk(wk,cs,slot.li,slot.si)]=new Date().toISOString();try{RENDER.dashboard();}catch(e){}pushLive();toast('تمت الموافقة على '+nm+' — خرجت من '+slot.loc+' والتايمر يعد ✓','wa');}else{toast('تمت الموافقة على '+nm+' ✓'+(k&&!slot?' (غير مدرجة بوردية اليوم)':''),'wa');}
   await loadWAReqs();RENDER.requests();updateBadges();}
 async function waReject(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'rejected'}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}const tAr=WTYPE[r.type]||r.type;waSend(r.emp_phone,`❌ نعتذر، تم رفض طلبك (${tAr}) حالياً.`,null,null,nm);toast('تم رفض الطلب وأُرسل واتساب','abs');await loadWAReqs();RENDER.requests();updateBadges();}
 function waReqCardHTML(){

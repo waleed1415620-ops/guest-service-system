@@ -538,7 +538,7 @@ RENDER.dashboard=()=>{
   F.forEach((L,li)=>L.staff.forEach((m,si)=>{tot++;const s=dStat(wk,cs,li,si);if(s==='ok')ok++;else if(s==='brk'||s==='wc')out++;else if(s==='exc')exc++;else if(s==='abs')abs++;else if(s==='late')late++;else if(s==='off')off++;}));
   const avail=tot-off;
   const board=F.map((L,li)=>{if(L.pool){const pr=L.req?Math.round(L.staff.length/L.req*100):100;return `<button class="loc" onclick="openLoc(${li})" style="border-color:rgba(216,180,90,.45)"><span class="pill full" style="background:var(--gold-soft);color:var(--gold2)">تغطيات</span><div class="zone">رصيد المشرف للنقص</div><div class="ln">تغطيات</div><div class="fill"><b style="color:var(--gold2)">${L.staff.length}</b><span>/ ${L.req} متاح</span></div><div class="bar"><i style="width:${pr}%;background:var(--gold);color:var(--gold)"></i></div></button>`;}
-    const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':p>=L.req-1?'low':'crit';const col=clsL==='full'?'var(--st-full)':clsL==='low'?'var(--st-low)':'var(--st-crit)';
+    const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':(p===0||p<L.req-1)?'crit':'low';const col=clsL==='full'?'var(--st-full)':clsL==='low'?'var(--st-low)':'var(--st-crit)';
     if(ROUND&&!scen&&RV_FILTER!=='all'){const _vis=!!visitOf(L.loc);if(RV_FILTER==='todo'&&_vis)return'';if(RV_FILTER==='done'&&!_vis)return'';}
     const offc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='off').length;
     const brkc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='brk').length;

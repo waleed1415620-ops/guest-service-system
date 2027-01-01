@@ -367,6 +367,18 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovMove">
+  <div class="modal">
+    <div class="mh"><h3>نقل إلى موقع آخر</h3><button class="iconbtn" onclick="closeOv('ovMove')">✕</button></div>
+    <div class="mb">
+      <div class="fld"><label>الموظفة</label><div style="font-weight:800;font-size:15px" id="mvName">—</div></div>
+      <div class="fld"><label>من موقع</label><div style="color:var(--muted)" id="mvFrom">—</div></div>
+      <div class="fld"><label>إلى موقع</label><select id="mvTo"></select></div>
+      <button class="btn ok" style="width:100%" onclick="doMove()">تأكيد النقل</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="ovLoc"><div class="modal" style="width:min(580px,100%)"><div class="mh"><h3 id="ovLocTitle">الموقع</h3><button class="iconbtn" onclick="closeOv('ovLoc')">✕</button></div><div class="mb" id="ovLocBody" style="max-height:72vh;overflow-y:auto"></div></div></div>
 
 <div class="toast" id="toast"><span class="wa"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.2 14.8l-.3-.2-2.8.8.8-2.7-.2-.3A8 8 0 0 1 12 4z"/></svg></span><span id="toastMsg"></span></div>
@@ -489,7 +501,7 @@ RENDER.dashboard=()=>{
   ];
   const ai={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',check:'<path d="M20 6 9 17l-5-5"/>',tri:'<path d="M12 2 2 20h20z"/><path d="M12 9v5"/>'};
   const hd=scen?`سيناريو — ${DATA.weeks[wk-1]} · ${DATA.shifts[cs-1].name} · يوم ${day}`:`الوضع الآن — ${DATA.shifts[cs-1].name} · ${h12(DATA.shifts[cs-1].hours)} · اليوم ${day}`;
-  const leadRow=(role,loc)=>{const m=loc&&loc.staff&&loc.staff[0];if(!m)return '';const offToday=m.rest===day;const chip=offToday?`<span class="chip c-off" style="font-size:11.5px">راحة أسبوعية اليوم</span>`:`<span class="chip c-ok" style="font-size:11.5px">متاح الآن</span>`;return `<div class="lead" style="flex-wrap:wrap"><div class="av">${initials(m.n)}</div><div style="min-width:0;flex:1"><div class="role">${role}</div><div class="nm">${m.n}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">يوم الراحة: <b style="color:var(--dim)">${m.rest||'—'}</b></div></div>${chip}</div>`;};
+  const leadRow=(role,loc)=>{const m=loc&&loc.staff&&loc.staff[0];if(!m)return '';const offToday=m.rest===day;const chip=offToday?`<span class="chip c-off" style="font-size:11.5px;flex:none">راحة أسبوعية اليوم</span>`:`<span class="chip c-ok" style="font-size:11.5px;flex:none">متاح الآن</span>`;return `<div class="lead" style="flex-wrap:wrap;align-items:flex-start;padding:13px 0;gap:12px"><div class="av">${initials(m.n).split(' ').join('')}</div><div style="min-width:0;flex:1;line-height:1.5"><div class="role" style="margin-bottom:5px">${role}</div><div class="nm">${m.n}</div><div style="font-size:11px;color:var(--muted);margin-top:6px">يوم الراحة: <b style="color:var(--dim)">${m.rest||'—'}</b></div></div>${chip}</div>`;};
   const leadCard=`<div class="card" style="margin-bottom:16px"><div class="ch"><h3>قيادة الوردية</h3><span style="font-size:12px;color:var(--muted)">${DATA.shifts[cs-1].name} · اليوم ${day}</span></div><div class="cb">${leadRow('مشرف الوردية',info.sup)}${leadRow('المساعد',info.asst)}${info.extra.map(x=>leadRow(x.loc,x)).join('')}</div></div>`;
   $('#v-dashboard').innerHTML=`
     <div class="vhead"><div><h2>الرئيسية <span class="demo">${scen?'🧪 محاكاة':'● مباشر'}</span></h2><p>${hd}</p></div>
@@ -515,7 +527,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
   let items=L.staff.map((m,si)=>({m,si}));
   if(L.pool)items.sort((a,b)=>(a.m.rest===dDay())-(b.m.rest===dDay())||covOf(a.m.n)-covOf(b.m.n)||a.si-b.si);
   const staff=items.map(({m,si})=>{const st=dStat(wk,cs,OPENLI,si);const[txt,cls]=STATMAP[st];
-    const btns=(scen||L.pool)?'':`<div class="qa" style="width:100%;margin-right:0;margin-top:4px">${Object.entries(STATMAP).filter(([k])=>k!=='off').map(([k,v])=>`<button class="${st===k?'on':''}" onclick="setStat(${OPENLI},${si},'${k}')">${v[0]}</button>`).join('')}</div>`;
+    const btns=(scen||L.pool)?'':`<div class="qa" style="width:100%;margin-right:0;margin-top:4px">${Object.entries(STATMAP).filter(([k])=>k!=='off').map(([k,v])=>`<button class="${st===k?'on':''}" onclick="setStat(${OPENLI},${si},'${k}')">${v[0]}</button>`).join('')}</div><div class="qa" style="width:100%;margin-right:0;margin-top:6px"><button onclick="violateEmp('${m.n}')" style="border-color:rgba(255,107,107,.45);color:var(--abs)">⚠ مخالفة</button><button onclick="openMove(${OPENLI},${si})" style="border-color:rgba(90,166,255,.45);color:var(--wc)">⇄ نقل إلى موقع آخر</button></div>`;
     const offToday=m.rest===dDay();
     const fair=L.pool&&!offToday&&covOf(m.n)===minCov;
     const covChip=L.pool?`<span class="chip ${fair?'c-ok':'c-off'}" style="font-size:11px">غطّت اليوم: ${covOf(m.n)}${fair?' · الأعدل ✓':''}</span>`:'';
@@ -523,11 +535,16 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
     return `<div class="emp" style="flex-wrap:wrap;${offToday?'opacity:.7':''}"><div class="av">${initials(m.n)}</div><div style="min-width:0;flex:1"><div class="en">${m.n}</div><div class="el">${m.co} · ${m.ph} · راحة: ${m.rest||'—'}${offToday?' <span style="color:var(--gold2)">· راحتها هذا اليوم</span>':''}${st==='brk'?' <span style="color:var(--brk)">· بريك الآن — غطاء يغطّيها</span>':''}</div></div>${covChip}<span class="chip ${cls}">${txt}</span>${moveBtn}${btns}</div>`;}).join('');
   let head='';
   if(L.pool)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">⚖ الترتيب العادل: الأقل تغطية يطلع أول ومعلّم «الأعدل ✓». زر «اسحب من التغطيات» يختار الأعدل تلقائياً، ومحاولة تحريك وحدة غطّت أكثر من غيرها تُمنع حتى ما يصير ظلم.</div>`;
-  else if(live&&p<L.req){const dsp=(DISPATCH[wk+'|'+cs]||[]).filter(d=>d.to===L.loc).length;
-    head=`<div style="margin-bottom:12px;display:flex;gap:9px;align-items:center;flex-wrap:wrap"><button class="btn ok" onclick="dispatch('${L.loc}')">⇄ اسحب من التغطيات</button><span style="font-size:12px;color:var(--late)">ناقص ${L.req-p}</span>${dsp?`<button class="btn no" onclick="undispatch('${L.loc}')">تراجع</button>`:''}</div>`;}
+  else if(live&&p<L.req){const dsp=(DISPATCH[wk+'|'+cs]||[]).filter(d=>d.to===L.loc).length;const poolL=F.find(x=>x.pool);const availCov=poolL?poolL.staff.filter(m=>m.rest!==dDay()):[];const minC=availCov.length?Math.min(...availCov.map(m=>covOf(m.n))):0;const sortedCov=availCov.slice().sort((a,b)=>covOf(a.n)-covOf(b.n));
+    head=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(240,178,74,.35);background:rgba(240,178,74,.08);border-radius:13px"><div style="font-weight:800;color:var(--late);margin-bottom:9px">⚠ يجب توفير البديل — الموقع ناقص ${L.req-p}</div>${availCov.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:7px">المتاحون في التغطيات — اختر بديلاً:</div><div class="qa" style="width:100%;margin:0">${sortedCov.map(m=>`<button class="${covOf(m.n)===minC?'on':''}" onclick="dispatchNamedTo('${m.n}','${L.loc}')">⇄ ${m.n}${covOf(m.n)===minC?' · الأعدل ✓':''}</button>`).join('')}</div>`:`<div style="font-size:12px;color:var(--abs)">التغطيات خلصت — ما فيه أحد متاح الآن</div>`}${dsp?`<button class="btn no" style="margin-top:9px" onclick="undispatch('${L.loc}')">تراجع عن آخر سحب</button>`:''}</div>`;}
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
   $('#ovLocBody').innerHTML=head+staff;}
-function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const m=field(wk,cs)[li].staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}
+function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}}
+function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' selected':''}>${x}</option>`).join('');$('#vEmp').value=n;closeOv('ovLoc');openOv('ovViol');}
+let MOVESRC=null;
+function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
+function doMove(){if(!MOVESRC)return;const{wk,cs,fromLoc,name}=MOVESRC;const toLoc=$('#mvTo').value;const raw=DATA.data[wk][cs];const src=raw.find(L=>L.loc===fromLoc),dst=raw.find(L=>L.loc===toLoc);if(!src||!dst){toast('تعذّر النقل','abs');return;}const i=src.staff.findIndex(p=>p.n===name);if(i<0){toast('تعذّر العثور على الموظفة','abs');return;}const[p]=src.staff.splice(i,1);dst.staff.push(p);closeOv('ovMove');RENDER.dashboard();toast(name+' نُقلت إلى '+toLoc,'ok');MOVESRC=null;}
+function dispatchNamedTo(name,toLoc){const wk=dWk(),cs=dSh();COV[name]=covOf(name)+1;(DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast(name+' → '+toLoc+' · غطّت '+COV[name],'wa');}
 function dispatch(toLoc){const wk=dWk(),cs=dSh();const pool=field(wk,cs).find(L=>L.pool);const avail=pool?pool.staff.filter(m=>m.rest!==todayAr()):[];if(!avail.length){toast('التغطيات خلصت — ما فيه أحد متاح','abs');return;}
   let m=avail[0];avail.forEach(x=>{if(covOf(x.n)<covOf(m.n))m=x;});COV[m.n]=covOf(m.n)+1;
   (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name:m.n,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast('الأعدل: '+m.n+' → '+toLoc+' · غطّت '+COV[m.n],'wa');}
@@ -756,6 +773,7 @@ function updateBadges(){const b=$('#navBadge');if(b)b.textContent=REQS.filter(r=
 $('#btnProfile').onclick=()=>openOv('ovProfile');
 $('#ovProfile').onclick=e=>{if(e.target.id==='ovProfile')closeOv('ovProfile')};
 $('#ovViol').onclick=e=>{if(e.target.id==='ovViol')closeOv('ovViol')};
+$('#ovMove').onclick=e=>{if(e.target.id==='ovMove')closeOv('ovMove')};
 $('#ovLoc').onclick=e=>{if(e.target.id==='ovLoc')closeOv('ovLoc')};
 $$('#vSev button').forEach(b=>b.onclick=()=>{$$('#vSev button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
 

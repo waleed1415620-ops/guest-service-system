@@ -369,12 +369,12 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
-<div class="ov" id="ovOtp">
+<div class="ov" id="ovOtp" style="z-index:2000">
   <div class="modal" style="width:min(440px,100%)">
     <div class="mh"><h3>رمز التحقق</h3><button class="iconbtn" onclick="otpCancel()">✕</button></div>
     <div class="mb">
       <div id="otpMsg" style="font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:14px"></div>
-      <div class="fld"><input id="otpCode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="• • • • • •" style="text-align:center;letter-spacing:10px;font-size:22px;font-weight:800" onkeydown="if(event.key==='Enter')verifyOtp()"></div>
+      <div class="fld"><input id="otpCode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="• • • • • •" style="text-align:center;letter-spacing:10px;font-size:22px;font-weight:800" onkeydown="if(event.key==='Enter')verifyOtp()"></div>
       <button class="btn ok" style="width:100%" onclick="verifyOtp()">تأكيد ودخول</button>
       <button id="otpResend" class="btn no" style="width:100%;margin-top:8px" onclick="resendOtp()">إعادة إرسال الرمز</button>
       <button id="otpSkip" class="btn no" style="width:100%;margin-top:8px;display:none;border-color:rgba(202,168,94,.5);color:var(--gold2)" onclick="otpSkip()">تخطّي ودخول (الواتساب ما اشتغل)</button>

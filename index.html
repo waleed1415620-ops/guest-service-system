@@ -443,7 +443,7 @@ const STAT={};
 let OUTAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
-let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true};
+let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
 let CHK=[false,false,false,false,false,false];let SIGN=[false,false];
 
 const STATMAP={ok:['موجودة','c-ok'],brk:['بريك','c-brk'],wc:['دورات','c-wc'],exc:['استئذان','c-exc'],abs:['غياب','c-abs'],late:['تأخير','c-late'],off:['راحة','c-off']};
@@ -518,6 +518,7 @@ const NAVS=[
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
   {id:'violations',t:'المخالفات',i:'<path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/>'},
   {id:'users',t:'المستخدمون والصلاحيات',i:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',admin:true},
+  {id:'messages',t:'المحادثات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',admin:true},
   {id:'settings',t:'الإعدادات',i:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/>'},
 ];
 function renderNav(){
@@ -845,6 +846,36 @@ function renderManage(){$('#mgStatus').innerHTML=Object.entries(VSTAT).map(([k,m
 async function saveManage(){const v=VIOL.find(x=>(''+x.id)===(''+MID));if(!v)return;const action=$('#mgAction').value.trim()||'—';const upd={status:MSTAT,action};if(MSTAT==='closed')upd.closed_at=new Date().toISOString();const r=await sb.from('violations').update(upd).eq('id',v.id);if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}v.status=MSTAT;v.action=action;closeOv('ovClose');RENDER.violations();try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}toast('تم تحديث حالة المخالفة','ok');}
 
 /* ============ الإعدادات ============ */
+function saveWA(){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.phone=(($('#waPhone')||{}).value||'').trim();SETTINGS.wa.phoneId=(($('#waPid')||{}).value||'').trim();saveSettings();}
+function setWaBot(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.botOn=v;saveSettings();RENDER.messages();}
+function setWaSign(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.signOn=v;saveSettings();RENDER.messages();}
+function setWaCov(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.covOn=v;saveSettings();RENDER.messages();}
+RENDER.messages=()=>{
+  const wa=SETTINGS.wa||{};const IN='style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:14px"';
+  const tog=(on,fn)=>`<div class="seg"><button class="${on?'on':''}" onclick="${fn}(true)">مُفعّل</button><button class="${!on?'on':''}" onclick="${fn}(false)">مُعطّل</button></div>`;
+  $('#v-messages').innerHTML=`<div class="vhead"><div><h2>المحادثات <span class="demo">واتساب</span></h2><p>ربط واتساب للأعمال — إشعارات الموظفات، البوت والرد الآلي، وتوقيع المخالفات إلكترونياً</p></div></div>
+    <div class="alert" style="margin-bottom:14px"><div class="ab" style="background:var(--lateb);color:var(--late)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/></svg></div><div><div class="at">الحالة: غير مربوط بعد</div><div class="as">يحتاج حساب واتساب للأعمال (Meta WhatsApp Business API) + تفعيل الربط من جهتنا</div></div></div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h3>بيانات الربط</h3></div><div class="cb">
+        <div class="fld"><label>رقم واتساب الأعمال</label><input id="waPhone" dir="ltr" value="${wa.phone||''}" placeholder="+966 5X XXX XXXX" ${IN}></div>
+        <div class="fld"><label>Phone Number ID (من لوحة Meta)</label><input id="waPid" dir="ltr" value="${wa.phoneId||''}" placeholder="معرّف الرقم" ${IN}></div>
+        <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveWA()">حفظ بيانات الربط</button>
+        <div style="font-size:11px;color:var(--muted);line-height:1.7;margin-top:10px">ملاحظة أمنية: مفتاح الوصول (Access Token) يُحفظ في الخادم وليس هنا، لحمايته.</div>
+      </div></div>
+      <div class="card"><div class="ch"><h3>الميزات</h3></div><div class="cb">
+        <div class="fld"><label>البوت والرد الآلي</label>${tog(wa.botOn,'setWaBot')}</div>
+        <div class="fld"><label>إرسال المخالفات للموظفات للتوقيع الإلكتروني</label>${tog(wa.signOn,'setWaSign')}</div>
+        <div class="fld"><label>إشعارات التغطية والبريك</label>${tog(wa.covOn,'setWaCov')}</div>
+      </div></div>
+    </div>
+    <div class="card"><div class="ch"><h3>التوقيع الإلكتروني للمخالفات — الطريقة الموصى بها</h3></div><div class="cb" style="font-size:13px;line-height:2;color:var(--dim)">
+      1) يرسل النظام للموظفة عبر واتساب رابطاً خاصاً فيه نص المخالفة كاملاً.<br>
+      2) تفتح الرابط، ويتحقق النظام من هويتها برمز تحقق (OTP) يصلها على نفس رقمها.<br>
+      3) تضغط «أقرّ بالاطلاع» وتوقّع على الشاشة بإصبعها.<br>
+      4) يُسجّل النظام: من، ومتى (بالثانية)، ورمز التحقق، والتوقيع — بشكل غير قابل للتعديل.<br>
+      <b style="color:var(--gold2)">هذا أقوى من الورق</b>: موثّق بالوقت، ومربوط برقمها، ولا تقدر تنكره — بدون طباعة ولا ورق.
+    </div></div>`;
+};
 async function loadSettings(){try{const r=await sb.from('app_settings').select('data').eq('id',1).single();if(r.data&&r.data.data)SETTINGS=Object.assign(SETTINGS,r.data.data);}catch(e){}}
 async function saveSettings(){const r=await sb.from('app_settings').update({data:SETTINGS,updated_at:new Date().toISOString()}).eq('id',1);if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}toast('تم حفظ الإعدادات لكل النظام','ok');}
 RENDER.settings=()=>{

@@ -433,6 +433,7 @@ const REQMAP=[[/جبل الصفا/,1],[/الأرقم/,1],[/باب السلام/,
 function reqFor(loc,def){for(const[re,n]of REQMAP)if(re.test(loc))return n;return def;}
 let DISPATCH={};
 let COV={};const covOf=n=>COV[n]||0;
+const CLIENT_ID=Math.random().toString(36).slice(2); let LIVE_ON=false; let _pushT=null;
 function field(wk,sh){
   const raw=DATA.data[wk][sh].filter(x=>!isLead(x.loc));
   const out=[];let pool=[];
@@ -445,6 +446,14 @@ function field(wk,sh){
 const sk=(wk,sh,li,si)=>`${wk}|${sh}|${li}|${si}`;
 function getStat(wk,sh,li,si){const k=sk(wk,sh,li,si);if(k in STAT)return STAT[k];const L=field(wk,sh)[li];const m=L&&L.staff[si];return(m&&m.rest===todayAr())?'off':'ok';}
 function setStatRaw(wk,sh,li,si,v){STAT[sk(wk,sh,li,si)]=v;}
+async function loadLive(){try{const r=await sb.from('live_state').select('*').eq('id',1).single();if(r.data)applyLive(r.data);}catch(e){}}
+function applyLive(row){if(!row||row.by===CLIENT_ID)return;try{Object.keys(STAT).forEach(k=>delete STAT[k]);Object.assign(STAT,row.stat||{});}catch(e){}DISPATCH=row.dispatch||{};COV=row.cov||{};try{if(typeof RENDER.dashboard==='function')RENDER.dashboard();}catch(e){}try{const ov=$('#ovLoc');if(ov&&ov.classList.contains('show'))renderLocModal();}catch(e){}try{updateBadges();}catch(e){}}
+function pushLive(){if(!LIVE_ON)return;clearTimeout(_pushT);_pushT=setTimeout(async()=>{try{await sb.from('live_state').update({stat:STAT,dispatch:DISPATCH,cov:COV,by:CLIENT_ID,updated_at:new Date().toISOString()}).eq('id',1);}catch(e){}},250);}
+function startRealtime(){try{sb.channel('gs-live')
+  .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>applyLive(p.new))
+  .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'},p=>{if(p.new&&p.new.data){SETTINGS=Object.assign(SETTINGS,p.new.data);try{RENDER.settings();}catch(e){}try{RENDER.dashboard();}catch(e){}}})
+  .subscribe();}catch(e){}}
 function presentLoc(wk,sh,li){const L=field(wk,sh)[li];return L?L.staff.filter((m,si)=>getStat(wk,sh,li,si)==='ok').length:0;}
 function curShift(){const h=new Date().getHours();return h<8?1:h<16?2:3}
 function autoWeek(){const a=new Date(2027,0,1);const w=Math.floor((Date.now()-a)/(7*864e5));return(((w%4)+4)%4)+1;}
@@ -568,7 +577,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
     head=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(240,178,74,.35);background:rgba(240,178,74,.08);border-radius:13px"><div style="font-weight:800;color:var(--late);margin-bottom:9px">⚠ يجب توفير البديل — الموقع ناقص ${L.req-p}</div>${availCov.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:7px">المتاحون في التغطيات — اختر بديلاً:</div><div class="qa" style="width:100%;margin:0">${sortedCov.map(m=>`<button class="${covOf(m.n)===minC?'on':''}" onclick="dispatchNamedTo('${m.n}','${L.loc}')">⇄ ${m.n}${covOf(m.n)===minC?' · الأعدل ✓':''}</button>`).join('')}</div>`:`<div style="font-size:12px;color:var(--abs)">التغطيات خلصت — ما فيه أحد متاح الآن</div>`}${dsp?`<button class="btn no" style="margin-top:9px" onclick="undispatch('${L.loc}')">تراجع عن آخر سحب</button>`:''}</div>`;}
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
   $('#ovLocBody').innerHTML=head+staff;}
-function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}}
+function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}pushLive();}
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
@@ -577,18 +586,18 @@ function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' 
 let MOVESRC=null;
 function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
 function doMove(){if(!MOVESRC)return;const{wk,cs,fromLoc,name}=MOVESRC;const toLoc=$('#mvTo').value;const raw=DATA.data[wk][cs];const src=raw.find(L=>L.loc===fromLoc),dst=raw.find(L=>L.loc===toLoc);if(!src||!dst){toast('تعذّر النقل','abs');return;}const i=src.staff.findIndex(p=>p.n===name);if(i<0){toast('تعذّر العثور على الموظفة','abs');return;}const[p]=src.staff.splice(i,1);dst.staff.push(p);closeOv('ovMove');RENDER.dashboard();toast(name+' نُقلت إلى '+toLoc,'ok');MOVESRC=null;}
-function dispatchNamedTo(name,toLoc){const wk=dWk(),cs=dSh();COV[name]=covOf(name)+1;(DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast(name+' → '+toLoc+' · غطّت '+COV[name],'wa');}
+function dispatchNamedTo(name,toLoc){const wk=dWk(),cs=dSh();COV[name]=covOf(name)+1;(DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast(name+' → '+toLoc+' · غطّت '+COV[name],'wa');pushLive();}
 function dispatch(toLoc){const wk=dWk(),cs=dSh();const pool=field(wk,cs).find(L=>L.pool);const avail=pool?pool.staff.filter(m=>m.rest!==todayAr()):[];if(!avail.length){toast('التغطيات خلصت — ما فيه أحد متاح','abs');return;}
   let m=avail[0];avail.forEach(x=>{if(covOf(x.n)<covOf(m.n))m=x;});COV[m.n]=covOf(m.n)+1;
-  (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name:m.n,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast('الأعدل: '+m.n+' → '+toLoc+' · غطّت '+COV[m.n],'wa');}
+  (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name:m.n,to:toLoc});RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast('الأعدل: '+m.n+' → '+toLoc+' · غطّت '+COV[m.n],'wa');pushLive();}
 function dispatchPerson(name){const wk=dWk(),cs=dSh();const pool=field(wk,cs).find(L=>L.pool);
   if(pool){const avail=pool.staff.filter(m=>m.rest!==todayAr());const minC=Math.min(...avail.map(m=>covOf(m.n)),Infinity);
     if(covOf(name)>minC){const fn=avail.filter(m=>covOf(m.n)===minC).map(m=>m.n).slice(0,2);toast('⚖ الأعدل تغطّي: '+fn.join('، ')+' (غطّت '+minC+') بدل '+name+' (غطّت '+covOf(name)+')','abs');return;}}
   const F=field(wk,cs);let best=-1,def=0;F.forEach((L,li)=>{if(L.pool)return;const d=L.req-dPresent(wk,cs,li);if(d>def){def=d;best=li;}});
   if(best<0){toast('ما فيه موقع ناقص حالياً','ok');return;}
   COV[name]=covOf(name)+1;
-  (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:F[best].loc});RENDER.dashboard();renderLocModal();toast(name+' → '+F[best].loc+' · غطّت '+COV[name],'wa');}
-function undispatch(toLoc){const arr=DISPATCH[dWk()+'|'+dSh()]||[];for(let i=arr.length-1;i>=0;i--){if(arr[i].to===toLoc){const nm=arr[i].name;if(COV[nm])COV[nm]--;arr.splice(i,1);break;}}RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();}
+  (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:F[best].loc});RENDER.dashboard();renderLocModal();toast(name+' → '+F[best].loc+' · غطّت '+COV[name],'wa');pushLive();}
+function undispatch(toLoc){const arr=DISPATCH[dWk()+'|'+dSh()]||[];for(let i=arr.length-1;i>=0;i--){if(arr[i].to===toLoc){const nm=arr[i].name;if(COV[nm])COV[nm]--;arr.splice(i,1);break;}}RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();pushLive();}
 
 /* ============ الجدول ============ */
 RENDER.schedule=()=>{
@@ -684,7 +693,7 @@ function approve(id){const wk=LW(),cs=curShift();let out=0;field(wk,cs).forEach(
   if(out>=SETTINGS.max){toast('وصلت الحد الأقصى للخارجات — لا يمكن الموافقة','abs');return;}
   const r=REQS.find(x=>x.id===id);r.st='ok';const dur=$('#dur'+id)?.value||SETTINGS.dur;
   setStatRaw(wk,r.sh,r.li,r.si,r.type==='دورات'?'wc':r.type.includes('استئذان')?'exc':'brk');
-  RENDER.requests();updateBadges();toast(`✓ وافقت على ${r.name} — أُرسل واتساب: البريك ${dur} دقيقة يبدأ الآن`,'wa');}
+  RENDER.requests();updateBadges();toast(`✓ وافقت على ${r.name} — أُرسل واتساب: البريك ${dur} دقيقة يبدأ الآن`,'wa');pushLive();}
 function reject(id){const r=REQS.find(x=>x.id===id);r.st='no';RENDER.requests();updateBadges();toast(`أُرسل واتساب لـ ${r.name}: الموقع يحتاج دعم الآن، أعيدي الطلب بعد 20 دقيقة`,'wa');}
 
 /* ============ التتبع ============ */
@@ -944,7 +953,7 @@ async function startApp(){
   try{await loadSettings();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
-  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();go('dashboard');
+  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();LIVE_ON=true;go('dashboard');startRealtime();
   const bp=document.getElementById('btnProfile'); if(bp) bp.onclick=()=>{ if(confirm('تسجيل الخروج من النظام؟')) doLogout(); };
 }
 (async()=>{ let sess=null; try{ const {data}=await sb.auth.getSession(); sess=data&&data.session; }catch(e){}

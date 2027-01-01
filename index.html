@@ -368,7 +368,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="modal">
     <div class="mh"><h3>تسجيل مخالفة</h3><button class="iconbtn" onclick="closeOv('ovViol')">✕</button></div>
     <div class="mb">
-      <div class="fld"><label>الموظفة</label><select id="vEmp"></select></div>
+      <div class="fld"><label>الموظفة</label><div id="vEmpWrap"></div></div>
       <div class="fld"><label>نوع المخالفة</label><select id="vType">
         <option>تأخّر عن الوردية</option><option>انسحاب من الموقع</option><option>تجاوز مدة البريك</option>
         <option>مخالفة الزي / المظهر</option><option>شكوى ضيف</option><option>عدم الالتزام بالتعليمات</option></select></div>
@@ -417,6 +417,7 @@ button{font-family:inherit;cursor:pointer}
 
 /* ============ REAL DATA من الكشف ============ */
 let DATA=null, WK=1, SCHSH=1, OPENLI=0, CURRENT_ROLE='employee';
+let CURRENT_SHIFT=null; let ROUND=null; let VISITS=[]; let RV_FILTER='all'; let RV_PRESENT=true; let RV_ISSUES=false;
 let EMP=[], EMPSH=0, EMPQ='', ATT={};
 let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
@@ -456,6 +457,8 @@ function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>applyLive(p.new))
   .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'},p=>{if(p.new&&p.new.data){SETTINGS=Object.assign(SETTINGS,p.new.data);try{RENDER.settings();}catch(e){}try{RENDER.dashboard();}catch(e){}}})
+  .on('postgres_changes',{event:'*',schema:'public',table:'rounds'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'round_visits'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .subscribe();}catch(e){}}
 function presentLoc(wk,sh,li){const L=field(wk,sh)[li];return L?L.staff.filter((m,si)=>getStat(wk,sh,li,si)==='ok').length:0;}
 function curShift(){const h=new Date().getHours();return h<8?1:h<16?2:3}
@@ -516,10 +519,11 @@ RENDER.dashboard=()=>{
   const avail=tot-off;
   const board=F.map((L,li)=>{if(L.pool){const pr=L.req?Math.round(L.staff.length/L.req*100):100;return `<button class="loc" onclick="openLoc(${li})" style="border-color:rgba(216,180,90,.45)"><span class="pill full" style="background:var(--gold-soft);color:var(--gold2)">تغطيات</span><div class="zone">رصيد المشرف للنقص</div><div class="ln">تغطيات</div><div class="fill"><b style="color:var(--gold2)">${L.staff.length}</b><span>/ ${L.req} متاح</span></div><div class="bar"><i style="width:${pr}%;background:var(--gold);color:var(--gold)"></i></div></button>`;}
     const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':p>=L.req-1?'low':'crit';const col=clsL==='full'?'var(--ok)':clsL==='low'?'var(--late)':'var(--abs)';
+    if(ROUND&&!scen&&RV_FILTER!=='all'){const _vis=!!visitOf(L.loc);if(RV_FILTER==='todo'&&_vis)return'';if(RV_FILTER==='done'&&!_vis)return'';}
     const offc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='off').length;
     const brkc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='brk').length;
     return `<button class="loc${clsL==='crit'?' crit':''}" onclick="openLoc(${li})" style="${brkc?'outline:2px solid var(--brk);outline-offset:-2px':''}">
-      <span class="pill ${clsL}">${clsL==='full'?'مكتمل':clsL==='low'?'ناقص':'حرِج'}</span>
+      <span class="pill ${clsL}">${clsL==='full'?'مكتمل':clsL==='low'?'ناقص':'حرِج'}</span>${ROUND&&!scen?(visitOf(L.loc)?`<span style="position:absolute;top:13px;left:13px;font-size:9.5px;font-weight:800;color:var(--ok)">✓ ${secStr(visitOf(L.loc).visited_at)}</span>`:`<span style="position:absolute;top:13px;left:13px;font-size:9.5px;color:var(--muted)">متبقّي</span>`):''}
       <div class="zone">${L.staff.length} مُسكّنة${offc?` · ${offc} راحة`:''}${brkc?` · <span style="color:var(--brk)">${brkc} بريك (مغطّى)</span>`:''}</div><div class="ln">${L.loc}</div>
       <div class="fill"><b style="color:${col}">${p}</b><span>/ ${L.req} المطلوب</span></div>
       <div class="bar"><i style="width:${Math.min(100,pc)}%;background:${col};color:${col}"></i></div></button>`;}).join('');
@@ -544,6 +548,14 @@ RENDER.dashboard=()=>{
   const hd=scen?`سيناريو — ${DATA.weeks[wk-1]} · ${DATA.shifts[cs-1].name} · يوم ${day}`:`الوضع الآن — ${DATA.shifts[cs-1].name} · ${h12(DATA.shifts[cs-1].hours)} · اليوم ${day}`;
   const leadRow=(role,loc)=>{const m=loc&&loc.staff&&loc.staff[0];if(!m)return '';const offToday=m.rest===day;const chip=offToday?`<span class="chip c-off" style="font-size:11.5px;flex:none">راحة أسبوعية اليوم</span>`:`<span class="chip c-ok" style="font-size:11.5px;flex:none">متاح الآن</span>`;return `<div class="lead" style="flex-wrap:wrap;align-items:flex-start;padding:13px 0;gap:12px"><div class="av">${initials(m.n).split(' ').join('')}</div><div style="min-width:0;flex:1;line-height:1.5"><div class="role" style="margin-bottom:5px">${role}</div><div class="nm">${m.n}</div><div style="font-size:11px;color:var(--muted);margin-top:6px">يوم الراحة: <b style="color:var(--dim)">${m.rest||'—'}</b></div></div>${chip}</div>`;};
   const leadCard=`<div class="card" style="margin-bottom:16px"><div class="ch"><h3>قيادة الوردية</h3><span style="font-size:12px;color:var(--muted)">${DATA.shifts[cs-1].name} · اليوم ${day}</span></div><div class="cb">${leadRow('مشرف الوردية',info.sup)}${leadRow('المساعد',info.asst)}${info.extra.map(x=>leadRow(x.loc,x)).join('')}</div></div>`;
+  let roundBar='';
+  if(!scen){
+    if(ROUND){const rl=roundLocs();const dc=rl.filter(l=>visitOf(l)).length;const prc=rl.length?Math.round(dc/rl.length*100):0;
+      roundBar=`<div class="card" style="margin-bottom:16px;border-color:rgba(216,180,90,.4)"><div class="cb" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:14px;flex:1;min-width:230px"><div style="width:56px;height:56px;border-radius:50%;flex:none;background:conic-gradient(var(--gold) ${prc}%,rgba(255,255,255,.07) 0);display:grid;place-items:center"><div style="width:42px;height:42px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:900;font-size:12.5px;color:var(--gold2)">${dc}/${rl.length}</div></div><div><div style="font-weight:800">الجولة الميدانية جارية</div><div style="font-size:12px;color:var(--muted)">زُرت ${dc} من ${rl.length} موقع · بدأت ${secStr(ROUND.started_at)}</div></div></div><div class="seg">${[['all','الكل'],['todo','المتبقّية'],['done','المُنجزة']].map(([k,t])=>`<button class="${RV_FILTER===k?'on':''}" onclick="RV_FILTER='${k}';RENDER.dashboard()">${t}</button>`).join('')}</div><button class="btn no" onclick="endRound()">إنهاء الجولة</button></div></div>`;
+    } else {
+      roundBar=`<div class="card" style="margin-bottom:16px"><div class="cb" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:13px;background:var(--gold-soft);color:var(--gold2);display:grid;place-items:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5 8 12 8 12s8-7 8-12a8 8 0 0 0-8-8"/></svg></div><div><div style="font-weight:800">الجولة الميدانية</div><div style="font-size:12px;color:var(--muted)">ابدأ جولة لتوثيق زيارة كل موقع بالوقت بالثانية</div></div></div><button class="btn ok" onclick="startRound()">▶ ابدأ جولة</button></div></div>`;
+    }
+  }
   $('#v-dashboard').innerHTML=`
     <div class="vhead"><div><h2>الرئيسية <span class="demo">${scen?'🧪 محاكاة':'● مباشر'}</span></h2><p>${hd}</p></div>
       <span class="chip ${scen?'c-off':'c-ok'}" style="font-size:12.5px">${scen?'تحقّق من الجدول':nowStr()+' · يُحدّث مباشرة'}</span></div>
@@ -556,12 +568,13 @@ RENDER.dashboard=()=>{
       <div class="kpi k-exc"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div class="lab">استئذان</div><div class="val">${exc}</div><div class="sub">معتمد</div></div>
       <div class="kpi k-abs"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 20h20z"/><path d="M12 9v5"/></svg></div><div class="lab">غياب / تأخير</div><div class="val">${abs+late}</div><div class="sub">${abs} غياب · ${late} تأخير</div></div>
     </div>
+    ${roundBar}
     <div class="grid2">
       <div class="card"><div class="ch"><h3>المواقع — ${scen?'الوضع المتوقع':'الوضع المباشر'}</h3><span style="font-size:12px;color:var(--muted)">${scen?'حسب راحات اليوم':'اضغط الموقع لإدارته'}</span></div><div class="cb"><div class="loc-grid">${board}</div></div></div>
       <div>${leadCard}<div class="card"><div class="ch"><h3>${scen?'ملخّص السيناريو':'تنبيهات ومعلومات'}</h3></div><div class="cb">${alerts.map(a=>`<div class="alert"><div class="ab" style="background:${a.b};color:${a.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ai[a.i]}</svg></div><div><div class="at">${a.t}</div><div class="as">${a.s}</div></div></div>`).join('')}</div></div></div>
     </div>`;
 };
-function openLoc(li){OPENLI=li;renderLocModal();openOv('ovLoc');}
+function openLoc(li){OPENLI=li;RV_PRESENT=true;RV_ISSUES=false;renderLocModal();openOv('ovLoc');}
 function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(!L)return;const p=dPresent(wk,cs,OPENLI);const scen=SMODE==='scen',live=SMODE==='live';
   $('#ovLocTitle').innerHTML=L.pool?`تغطيات <span style="color:var(--muted);font-weight:600;font-size:13px">· المتاح ${L.staff.length} من ${L.req}</span>`:`${L.loc} <span style="color:var(--muted);font-weight:600;font-size:13px">· المطلوب ${L.req} · ${scen?'المتوقع':'الموجود'} ${p}</span>`;
   const minCov=L.pool?Math.min(...L.staff.filter(m=>m.rest!==dDay()).map(m=>covOf(m.n)),Infinity):0;
@@ -579,13 +592,18 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
   else if(live&&p<L.req){const dsp=(DISPATCH[wk+'|'+cs]||[]).filter(d=>d.to===L.loc).length;const poolL=F.find(x=>x.pool);const availCov=poolL?poolL.staff.filter(m=>m.rest!==dDay()):[];const minC=availCov.length?Math.min(...availCov.map(m=>covOf(m.n))):0;const sortedCov=availCov.slice().sort((a,b)=>covOf(a.n)-covOf(b.n));
     head=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(240,178,74,.35);background:rgba(240,178,74,.08);border-radius:13px"><div style="font-weight:800;color:var(--late);margin-bottom:9px">⚠ يجب توفير البديل — الموقع ناقص ${L.req-p}</div>${availCov.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:7px">المتاحون في التغطيات — اختر بديلاً:</div><div class="qa" style="width:100%;margin:0">${sortedCov.map(m=>`<button class="${covOf(m.n)===minC?'on':''}" onclick="dispatchNamedTo('${m.n}','${L.loc}')">⇄ ${m.n}${covOf(m.n)===minC?' · الأعدل ✓':''}</button>`).join('')}</div>`:`<div style="font-size:12px;color:var(--abs)">التغطيات خلصت — ما فيه أحد متاح الآن</div>`}${dsp?`<button class="btn no" style="margin-top:9px" onclick="undispatch('${L.loc}')">تراجع عن آخر سحب</button>`:''}</div>`;}
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
-  $('#ovLocBody').innerHTML=head+staff;}
+  let rvb='';
+  if(ROUND&&!L.pool&&live){const v=visitOf(L.loc);
+    if(v){rvb=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(91,163,125,.4);background:rgba(91,163,125,.1);border-radius:13px"><div style="font-weight:800;color:var(--ok)">✓ زُرت في الجولة · ${secStr(v.visited_at)}</div><div style="font-size:12px;color:var(--dim);margin-top:5px">الموظفة ${v.emp_present?'موجودة':'غير موجودة'}${v.issues?' · يوجد ملاحظة':' · لا مشاكل'}</div>${v.note?`<div style="font-size:12px;color:var(--muted);margin-top:5px">${v.note}</div>`:''}</div>`;}
+    else{rvb=`<div style="margin-bottom:12px;padding:13px;border:1px solid rgba(216,180,90,.35);background:var(--gold-soft);border-radius:13px"><div style="font-weight:800;color:var(--gold2);margin-bottom:10px">🚶 تسجيل زيارة الجولة</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">الموظفة موجودة؟</div><div class="seg"><button class="${RV_PRESENT?'on':''}" onclick="RV_PRESENT=true;renderLocModal()">نعم</button><button class="${!RV_PRESENT?'on':''}" onclick="RV_PRESENT=false;renderLocModal()">لا</button></div></div><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">يوجد مشاكل؟</div><div class="seg"><button class="${!RV_ISSUES?'on':''}" onclick="RV_ISSUES=false;renderLocModal()">لا</button><button class="${RV_ISSUES?'on':''}" onclick="RV_ISSUES=true;renderLocModal()">نعم</button></div></div></div>${RV_ISSUES?`<textarea id="rvNote" rows="2" placeholder="اكتب ملاحظة/تقرير عن المشكلة…" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:13px;margin-bottom:9px"></textarea>`:''}<button class="btn ok" style="width:100%" onclick="submitVisit('${L.loc}')">✓ وصلت الموقع الآن — سجّل الزيارة</button></div>`;}
+  }
+  $('#ovLocBody').innerHTML=rvb+head+staff;}
 function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}pushLive();}
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
 function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>{const hasNote=v.note&&v.note!=='—';const closed=v.status==='closed';const hasAct=v.action&&v.action!=='—';return `<div style="border:1px solid var(--line2);border-radius:13px;padding:13px;margin-bottom:10px;background:linear-gradient(160deg,var(--raise),var(--panel))"><div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><div style="font-weight:800">${v.type}</div><div style="font-size:11.5px;color:var(--muted)">${v.at||''}</div></div><span class="chip ${closed?'c-off':'c-brk'}" style="font-size:10.5px">${closed?'مغلقة':'مفتوحة'}</span><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;line-height:1.7;margin-bottom:${(closed||hasAct)?'8px':'0'}"><b style="color:var(--gold2)">ملاحظة المشرف:</b> <span style="color:${hasNote?'var(--text)':'var(--muted)'}">${hasNote?v.note:'لا توجد ملاحظة'}</span></div>${(closed||hasAct)?`<div style="font-size:12.5px;background:rgba(79,158,116,.06);border:1px solid rgba(79,158,116,.25);border-radius:9px;padding:9px 11px;line-height:1.7"><b style="color:var(--ok)">الإجراء المتخذ:</b> <span style="color:var(--dim)">${hasAct?v.action:'—'}</span></div>`:''}</div>`;}).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
-function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' selected':''}>${x}</option>`).join('');$('#vEmp').value=n;closeOv('ovLoc');openOv('ovViol');}
+function violateEmp(n){$('#vEmpWrap').innerHTML='<div style="padding:12px 14px;border-radius:13px;border:1px solid rgba(216,180,90,.3);background:var(--gold-soft);color:var(--gold2);font-weight:800">'+n+'</div><input type="hidden" id="vEmp" value="'+n+'">';closeOv('ovLoc');openOv('ovViol');}
 let MOVESRC=null;
 function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
 function doMove(){if(!MOVESRC)return;const{wk,cs,fromLoc,name}=MOVESRC;const toLoc=$('#mvTo').value;const raw=DATA.data[wk][cs];const src=raw.find(L=>L.loc===fromLoc),dst=raw.find(L=>L.loc===toLoc);if(!src||!dst){toast('تعذّر النقل','abs');return;}const i=src.staff.findIndex(p=>p.n===name);if(i<0){toast('تعذّر العثور على الموظفة','abs');return;}const[p]=src.staff.splice(i,1);dst.staff.push(p);closeOv('ovMove');RENDER.dashboard();toast(name+' نُقلت إلى '+toLoc,'ok');MOVESRC=null;}
@@ -752,6 +770,15 @@ RENDER.report=()=>{
 
 /* ============ المخالفات ============ */
 function allNames(){const s=new Set();DATA.shifts.forEach(sh=>field(LW(),sh.id).forEach(L=>L.staff.forEach(m=>s.add(m.n))));return[...s];}
+function allowedNames(){if(CURRENT_ROLE==='admin'||!CURRENT_SHIFT)return allNames();const s=new Set();field(LW(),CURRENT_SHIFT).forEach(L=>L.staff.forEach(m=>s.add(m.n)));return[...s];}
+function secStr(ts){const d=new Date(ts);let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+' '+ap;}
+function roundLocs(){return field(LW(),curShift()).filter(L=>!L.pool).map(L=>L.loc);}
+function visitOf(loc){return VISITS.find(v=>v.location_name===loc);}
+async function loadRound(){try{const r=await sb.from('rounds').select('*').eq('status','active').order('started_at',{ascending:false}).limit(1);ROUND=(r.data&&r.data[0])||null;if(ROUND){const v=await sb.from('round_visits').select('*').eq('round_id',ROUND.id);VISITS=v.data||[];}else VISITS=[];}catch(e){ROUND=null;VISITS=[];}}
+async function startRound(){const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const r=await sb.from('rounds').insert({supervisor:me,shift:curShift(),day:todayAr(),status:'active'}).select().single();if(r.error){toast('تعذّر بدء الجولة: '+r.error.message,'abs');return;}ROUND=r.data;VISITS=[];RENDER.dashboard();toast('بدأت الجولة الميدانية ✓','ok');}
+async function endRound(){if(!ROUND)return;const r=await sb.from('rounds').update({status:'done',ended_at:new Date().toISOString()}).eq('id',ROUND.id);if(r.error){toast('تعذّر الإنهاء: '+r.error.message,'abs');return;}ROUND=null;VISITS=[];RENDER.dashboard();toast('أُنهيت الجولة','ok');}
+async function recordVisit(loc,present,issues,note){if(!ROUND)return;const r=await sb.from('round_visits').insert({round_id:ROUND.id,location_name:loc,visited_at:new Date().toISOString(),emp_present:present,issues:issues,note:note||null}).select().single();if(r.error){toast('تعذّر تسجيل الزيارة: '+r.error.message,'abs');return;}VISITS.push(r.data);RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast('سُجّلت زيارة '+loc+' ✓','ok');}
+function submitVisit(loc){const note=RV_ISSUES?(document.getElementById('rvNote')?.value||''):'';recordVisit(loc,RV_PRESENT,RV_ISSUES,note);RV_PRESENT=true;RV_ISSUES=false;}
 RENDER.violations=()=>{
   const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};
   const types=[{k:'all',t:'الكل'},{k:'تأخّر',t:'تأخير'},{k:'انسحاب',t:'انسحاب'},{k:'بريك',t:'تجاوز بريك'},{k:'شكوى',t:'شكاوى'},{k:'الزي',t:'الزي/المظهر'},{k:'التعليمات',t:'عدم الالتزام'}];
@@ -772,7 +799,7 @@ RENDER.violations=()=>{
 };
 function fmtAt(ts){if(!ts)return '';const d=new Date(ts);const sameDay=d.toDateString()===new Date().toDateString();let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;const t=h+':'+pad(d.getMinutes())+' '+ap;return sameDay?('اليوم '+t):(d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+t);}
 async function loadVIOL(){try{const r=await sb.from('violations').select('*').order('created_at',{ascending:false});VIOL=(r.data||[]).map(x=>({id:x.id,emp:x.emp_name,loc:'',type:x.type,sev:x.severity||'low',note:x.note||'—',at:fmtAt(x.created_at),ts:x.created_at,status:x.status||'open',action:x.action||''}));}catch(e){}}
-function openViol(){$('#vEmp').innerHTML=allNames().map(n=>`<option>${n}</option>`).join('');openOv('ovViol');}
+function openViol(){$('#vEmpWrap').innerHTML='<select id="vEmp" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:13px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-size:14px;font-family:inherit">'+allowedNames().map(n=>`<option>${n}</option>`).join('')+'</select>';openOv('ovViol');}
 async function addViol(){const sev=$('#vSev .on').dataset.s;const emp=$('#vEmp').value;const type=$('#vType').value;const note=$('#vNote').value||'—';const r=await sb.from('violations').insert({emp_name:emp,type,note,severity:sev,status:'open'}).select().single();if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}VIOL.unshift({id:r.data.id,emp,loc:'',type,sev,note,at:fmtAt(r.data.created_at),ts:r.data.created_at,status:'open',action:''});$('#vNote').value='';closeOv('ovViol');RENDER.violations();toast('تم تسجيل المخالفة وحفظها','ok');}
 let CLOSEID=null;
 function openClose(id){CLOSEID=id;const v=VIOL.find(x=>(''+x.id)===(''+id));if(!v)return;$('#clEmp').textContent=v.emp+' · '+v.type;$('#clAction').value=v.action&&v.action!=='—'?v.action:'';openOv('ovClose');}
@@ -951,12 +978,12 @@ async function loadDATA(){
 }
 async function startApp(){
   try{ await loadDATA(); }catch(e){ document.getElementById('loginMsg').style.color='var(--abs)';document.getElementById('loginMsg').textContent='تعذّر تحميل البيانات: '+(e.message||e); return; }
-  try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';}}catch(e){}
+  try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role,shift').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';CURRENT_SHIFT=(pr.data&&pr.data.shift)||null;}}catch(e){}
   try{await loadVIOL();}catch(e){}
   try{await loadSettings();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
-  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();LIVE_ON=true;go('dashboard');startRealtime();
+  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();try{await loadRound();}catch(e){}LIVE_ON=true;go('dashboard');startRealtime();
   const bp=document.getElementById('btnProfile'); if(bp) bp.onclick=()=>{ if(confirm('تسجيل الخروج من النظام؟')) doLogout(); };
 }
 (async()=>{ let sess=null; try{ const {data}=await sb.auth.getSession(); sess=data&&data.session; }catch(e){}

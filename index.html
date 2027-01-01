@@ -440,6 +440,7 @@ let EMP=[], EMPSH=0, EMPQ='', ATT={}; let EMPCO='', EMPPERIOD='all', EMPFROM='',
 let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
 const STAT={};
+let OUTAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
 let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true};
@@ -469,8 +470,8 @@ const sk=(wk,sh,li,si)=>`${wk}|${sh}|${li}|${si}`;
 function getStat(wk,sh,li,si){const k=sk(wk,sh,li,si);if(k in STAT)return STAT[k];const L=field(wk,sh)[li];const m=L&&L.staff[si];return(m&&m.rest===todayAr())?'off':'ok';}
 function setStatRaw(wk,sh,li,si,v){STAT[sk(wk,sh,li,si)]=v;}
 async function loadLive(){try{const r=await sb.from('live_state').select('*').eq('id',1).single();if(r.data)applyLive(r.data);}catch(e){}}
-function applyLive(row){if(!row||row.by===CLIENT_ID)return;try{Object.keys(STAT).forEach(k=>delete STAT[k]);Object.assign(STAT,row.stat||{});}catch(e){}DISPATCH=row.dispatch||{};COV=row.cov||{};try{if(typeof RENDER.dashboard==='function')RENDER.dashboard();}catch(e){}try{const ov=$('#ovLoc');if(ov&&ov.classList.contains('show'))renderLocModal();}catch(e){}try{updateBadges();}catch(e){}}
-function pushLive(){if(!LIVE_ON)return;clearTimeout(_pushT);_pushT=setTimeout(async()=>{try{await sb.from('live_state').update({stat:STAT,dispatch:DISPATCH,cov:COV,by:CLIENT_ID,updated_at:new Date().toISOString()}).eq('id',1);}catch(e){}},250);}
+function applyLive(row){if(!row||row.by===CLIENT_ID)return;try{Object.keys(STAT).forEach(k=>delete STAT[k]);Object.assign(STAT,row.stat||{});}catch(e){}DISPATCH=row.dispatch||{};COV=row.cov||{};OUTAT=row.outat||{};try{if(typeof RENDER.dashboard==='function')RENDER.dashboard();}catch(e){}try{const ov=$('#ovLoc');if(ov&&ov.classList.contains('show'))renderLocModal();}catch(e){}try{updateBadges();}catch(e){}}
+function pushLive(){if(!LIVE_ON)return;clearTimeout(_pushT);_pushT=setTimeout(async()=>{try{await sb.from('live_state').update({stat:STAT,dispatch:DISPATCH,cov:COV,outat:OUTAT,by:CLIENT_ID,updated_at:new Date().toISOString()}).eq('id',1);}catch(e){}},250);}
 function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>applyLive(p.new))
   .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
@@ -589,7 +590,7 @@ RENDER.dashboard=()=>{
     ${roundBar}
     <div class="grid2">
       <div class="card"><div class="ch"><h3>المواقع — ${scen?'الوضع المتوقع':'الوضع المباشر'}</h3><span style="font-size:12px;color:var(--muted)">${scen?'حسب راحات اليوم':'اضغط الموقع لإدارته'}</span></div><div class="cb"><div class="loc-grid">${board}</div></div></div>
-      <div>${leadCard}<div class="card"><div class="ch"><h3>${scen?'ملخّص السيناريو':'تنبيهات ومعلومات'}</h3></div><div class="cb">${alerts.map(a=>`<div class="alert"><div class="ab" style="background:${a.b};color:${a.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ai[a.i]}</svg></div><div><div class="at">${a.t}</div><div class="as">${a.s}</div></div></div>`).join('')}</div></div></div>
+      <div>${leadCard}${outCardHTML()}<div class="card"><div class="ch"><h3>${scen?'ملخّص السيناريو':'تنبيهات ومعلومات'}</h3></div><div class="cb">${alerts.map(a=>`<div class="alert"><div class="ab" style="background:${a.b};color:${a.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ai[a.i]}</svg></div><div><div class="at">${a.t}</div><div class="as">${a.s}</div></div></div>`).join('')}</div></div></div>
     </div>`;
 };
 function openLoc(li){OPENLI=li;RV_PRESENT=true;RV_ISSUES=false;renderLocModal();openOv('ovLoc');}
@@ -616,7 +617,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
     else{rvb=`<div style="margin-bottom:12px;padding:13px;border:1px solid rgba(216,180,90,.35);background:var(--gold-soft);border-radius:13px"><div style="font-weight:800;color:var(--gold2);margin-bottom:10px">🚶 تسجيل زيارة الجولة</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">الموظفة موجودة؟</div><div class="seg"><button class="${RV_PRESENT?'on':''}" onclick="RV_PRESENT=true;renderLocModal()">نعم</button><button class="${!RV_PRESENT?'on':''}" onclick="RV_PRESENT=false;renderLocModal()">لا</button></div></div><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">يوجد مشاكل؟</div><div class="seg"><button class="${!RV_ISSUES?'on':''}" onclick="RV_ISSUES=false;renderLocModal()">لا</button><button class="${RV_ISSUES?'on':''}" onclick="RV_ISSUES=true;renderLocModal()">نعم</button></div></div></div>${RV_ISSUES?`<textarea id="rvNote" rows="2" placeholder="اكتب ملاحظة/تقرير عن المشكلة…" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:13px;margin-bottom:9px"></textarea>`:''}<button class="btn ok" style="width:100%" onclick="submitVisit('${L.loc}')">✓ وصلت الموقع الآن — سجّل الزيارة</button></div>`;}
   }
   $('#ovLocBody').innerHTML=rvb+head+staff;}
-function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}pushLive();}
+function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const _osk=sk(wk,cs,li,si);if(['brk','wc','exc'].includes(k))OUTAT[_osk]=new Date().toISOString();else delete OUTAT[_osk];const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}pushLive();}
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
@@ -725,13 +726,14 @@ RENDER.requests=()=>{
     <div class="capbar"><div><b style="font-size:21px;color:${full?'var(--abs)':'var(--gold2)'}">${out}</b> <span style="color:var(--muted)">/</span> <b>${max}</b> <span style="color:var(--muted);font-size:13px">خارج المواقع الآن</span></div>
       <div class="cg"><i style="width:${pc}%"></i></div>
       <div style="font-size:12.5px;color:${full?'var(--abs)':'var(--muted)'};font-weight:800">${full?'⛔ وصلنا الحد — لازم ترجع وحدة قبل ما تطلع الثانية':'الالتزام مضبوط'}</div></div>
+    ${outCardHTML()}
     <div class="grid2"><div class="card"><div class="ch"><h3>طلبات معلّقة (${pend.length})</h3></div><div class="cb">${reqHtml}</div></div>
       <div class="card"><div class="ch"><h3>آخر الإجراءات</h3></div><div class="cb">${done}</div></div></div>`;
 };
 function approve(id){const wk=LW(),cs=curShift();let out=0;field(wk,cs).forEach((L,li)=>L.staff.forEach((m,si)=>{const s=getStat(wk,cs,li,si);if(s==='brk'||s==='wc')out++;}));
   if(out>=SETTINGS.max){toast('وصلت الحد الأقصى للخارجات — لا يمكن الموافقة','abs');return;}
   const r=REQS.find(x=>x.id===id);r.st='ok';const dur=r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur;
-  setStatRaw(wk,r.sh,r.li,r.si,r.type==='دورات'?'wc':r.type.includes('استئذان')?'exc':'brk');
+  setStatRaw(wk,r.sh,r.li,r.si,r.type==='دورات'?'wc':r.type.includes('استئذان')?'exc':'brk');OUTAT[sk(wk,r.sh,r.li,r.si)]=new Date().toISOString();
   RENDER.requests();updateBadges();toast(`✓ وافقت على ${r.name} — أُرسل واتساب: البريك ${dur} دقيقة يبدأ الآن`,'wa');pushLive();}
 function reject(id){const r=REQS.find(x=>x.id===id);r.st='no';RENDER.requests();updateBadges();toast(`أُرسل واتساب لـ ${r.name}: الموقع يحتاج دعم الآن، أعيدي الطلب بعد 20 دقيقة`,'wa');}
 
@@ -896,7 +898,16 @@ RENDER.ideas=()=>{
 };
 
 /* ============ CLOCK / BADGES / BOOT ============ */
-function tick(){$('#clock').textContent=nowStr();if(DATA){$('#shiftName').textContent=DATA.shifts[curShift()-1].name;}}
+function t12h(d){let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap;}
+function fmtDur(ms){const sec=Math.max(0,Math.floor(ms/1000));const m=Math.floor(sec/60);return pad(m)+':'+pad(sec%60);}
+function outDurFor(st){return st==='wc'?(SETTINGS.courseDur||60):(SETTINGS.dur||30);}
+function outNow(){const wk=LW(),cs=curShift(),F=field(wk,cs);const res=[];F.forEach((L,li)=>{if(L.pool)return;L.staff.forEach((m,si)=>{const st=getStat(wk,cs,li,si);if(['brk','wc','exc'].includes(st)){const key=sk(wk,cs,li,si);const out=OUTAT[key];const outT=out?new Date(out):null;const dur=outDurFor(st);const ret=outT?new Date(outT.getTime()+dur*60000):null;res.push({name:m.n,loc:L.loc,st,outT,ret});}});});return res;}
+function outCardHTML(){const list=outNow();const max=SETTINGS.max;const tl={brk:'بريك',wc:'دورات',exc:'استئذان'};
+  const body=list.length?list.map(o=>`<div class="out-item" data-ret="${o.ret?o.ret.toISOString():''}" style="display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;margin-bottom:8px"><div style="width:36px;height:36px;border-radius:10px;background:var(--brkb);color:var(--brk);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none">${initials(o.name)}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">${o.name} <span class="chip c-brk" style="font-size:9.5px">${tl[o.st]||o.st}</span></div><div style="font-size:11px;color:var(--muted)">${o.loc} · طلعت ${o.outT?t12h(o.outT):'—'}${o.ret?' · يرجع '+t12h(o.ret):''}</div></div><div class="out-rem" style="font-variant-numeric:tabular-nums;font-weight:900;font-size:15px;color:var(--ok);flex:none">--:--</div></div>`).join(''):'<div style="color:var(--muted);font-size:12.5px;padding:6px">ما فيه أحد خارج الآن ✓</div>';
+  return `<div class="card" style="margin-bottom:16px"><div class="ch"><h3>الخارجون الآن <span style="color:${list.length>=max?'var(--abs)':'var(--muted)'};font-weight:700;font-size:12px">· ${list.length}/${max}</span></h3></div><div class="cb">${body}</div></div>`;
+}
+function tick(){$('#clock').textContent=nowStr();if(DATA){$('#shiftName').textContent=DATA.shifts[curShift()-1].name;}
+  document.querySelectorAll('.out-item').forEach(el=>{const ret=el.dataset.ret;const rem=el.querySelector('.out-rem');if(!rem)return;if(!ret){rem.textContent='—';rem.style.color='var(--muted)';return;}const diff=new Date(ret)-Date.now();if(diff<=0){rem.textContent='تأخّر '+fmtDur(Math.abs(diff));rem.style.color='var(--st-crit)';}else{rem.textContent=fmtDur(diff);rem.style.color=diff<120000?'var(--st-low)':'var(--ok)';}});}
 function updateBadges(){const b=$('#navBadge');if(b)b.textContent=REQS.filter(r=>r.st==='pending').length;}
 
 $('#btnProfile').onclick=()=>openOv('ovProfile');

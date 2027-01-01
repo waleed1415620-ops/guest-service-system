@@ -768,7 +768,7 @@ function addStaffMap(){const ph=digits(normPhone((($('#smPhone')||{}).value||'')
 function delStaffMap(ph){if(SETTINGS.waStaffMap){delete SETTINGS.waStaffMap[ph];saveSettings();RENDER.messages();toast('تم حذف الربط','ok');}}
 let WAREQS=[];
 async function loadWAReqs(){try{const r=await sb.from('wa_requests').select('*').order('created_at',{ascending:false}).limit(60);WAREQS=r.data||[];}catch(e){WAREQS=[];}}
-function waDurFor(t){return (SETTINGS.waDur&&SETTINGS.waDur[t])||SETTINGS.dur||45;}
+function waDurFor(t){const d=SETTINGS.waDur||{};return d[t]||(t==='break'?45:t==='wc'?30:t==='leave'?30:30);}
 async function waApprove(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);const slot=findStaffSlot(nm);const durMin=waDurFor(r.type);const me=(document.querySelector('#btnProfile .n')||{}).textContent||'المشرف';
   try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'approved',loc:slot?slot.loc:'',approved_by:me,approver_role:CURRENT_ROLE,dur_min:durMin}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}
   const tAr=WTYPE[r.type]||r.type;
@@ -778,6 +778,13 @@ async function waApprove(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;cons
   if(k&&slot){const wk=LW(),cs=curShift();setStatRaw(wk,cs,slot.li,slot.si,k);OUTAT[sk(wk,cs,slot.li,slot.si)]=new Date().toISOString();try{RENDER.dashboard();}catch(e){}pushLive();toast('تمت الموافقة على '+nm+' — خرجت من '+slot.loc+' والتايمر يعد ✓','wa');}else{toast('تمت الموافقة على '+nm+' ✓'+(k&&!slot?' (غير مدرجة بوردية اليوم)':''),'wa');}
   await loadWAReqs();RENDER.requests();updateBadges();}
 async function waReject(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'rejected'}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}const tAr=WTYPE[r.type]||r.type;waSend(r.emp_phone,`❌ نعتذر، تم رفض طلبك (${tAr}) حالياً.`,null,null,nm);toast('تم رفض الطلب وأُرسل واتساب','abs');await loadWAReqs();RENDER.requests();updateBadges();}
+async function waConfirmBack(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);
+  try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'back'}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تأكيد الرجوع — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تأكيد الرجوع','abs');return;}
+  const slot=findStaffSlot(nm);
+  if(slot){const wk=LW(),cs=curShift();setStatRaw(wk,cs,slot.li,slot.si,'ok');delete OUTAT[sk(wk,cs,slot.li,slot.si)];try{RENDER.dashboard();}catch(e){}pushLive();}
+  waSend(r.emp_phone,`✅ تم تأكيد رجوعك لموقعك${slot?(' ('+slot.loc+')'):''}. شكراً لالتزامك 🌟`,null,null,nm);
+  toast('تم تأكيد رجوع '+nm+' — أُغلق الخروج ووقف التايمر ✓','ok');
+  await loadWAReqs();RENDER.requests();updateBadges();}
 function waReqCardHTML(){
   const IN='';const pend=WAREQS.filter(r=>r.status==='pending');
   const alerts=WAREQS.filter(r=>['presence','crowd','suggestion','complaint'].includes(r.type)).slice(0,6);
@@ -792,6 +799,11 @@ RENDER.requests=async()=>{
   const wk=LW(),cs=curShift();let out=0;const F=field(wk,cs);F.forEach((L,li)=>L.staff.forEach((m,si)=>{const s=getStat(wk,cs,li,si);if(s==='brk'||s==='wc')out++;}));
   const max=SETTINGS.max,pc=Math.min(100,out/max*100),full=out>=max;
   const waPend=WAREQS.filter(r=>r.status==='pending');
+  const waBack=WAREQS.filter(r=>r.status==='approved' && r.back_reported_at && !r.back_at);
+  const backHtml=waBack.map(r=>{const _sl=findStaffSlot(staffName(r));const _loc=r.loc||(_sl?_sl.loc:'');return `<div class="req new" style="border-color:rgba(79,158,116,.45)"><div class="av">${initials(staffName(r))}</div>
+      <div class="meta"><div class="en">${staffName(r)} <span dir="ltr" style="color:var(--muted);font-weight:500;font-size:12px">${r.emp_phone||''}</span></div><div class="el">🟢 تقول إنها رجعت${_loc?' · 📍'+_loc:''} · ${r.back_reported_at?fmtAt(r.back_reported_at):''}</div><div class="msg">${WTYPE[r.type]||r.type} — بانتظار تأكيدك لإغلاق الخروج وإيقاف التايمر</div></div>
+      <div class="acts"><button class="btn ok" onclick="waConfirmBack('${r.id}')">✓ تأكيد الرجوع</button></div></div>`;}).join('');
+  const backCard=waBack.length?`<div class="card" style="margin-bottom:14px;border-color:rgba(79,158,116,.45)"><div class="ch"><h3>🟢 بانتظار تأكيد الرجوع (${waBack.length})</h3></div><div class="cb">${backHtml}</div></div>`:'';
   const reqHtml=waPend.length?waPend.map(r=>{const _sl=findStaffSlot(staffName(r));const _loc=_sl?_sl.loc:'غير محددة';return `<div class="req new"><div class="av">${initials(staffName(r))}</div>
       <div class="meta"><div class="en">${staffName(r)} <span dir="ltr" style="color:var(--muted);font-weight:500;font-size:12px">${r.emp_phone||''}</span></div><div class="el">📍 ${_loc} · وصل ${r.created_at?fmtAt(r.created_at):''}</div><div class="msg">طلب عبر واتساب: «${WTYPE[r.type]||r.type}»</div></div>
       <div class="acts"><button class="btn ok" onclick="waApprove('${r.id}')">موافقة</button>
@@ -803,6 +815,7 @@ RENDER.requests=async()=>{
       <div class="cg"><i style="width:${pc}%"></i></div>
       <div style="font-size:12.5px;color:${full?'var(--abs)':'var(--muted)'};font-weight:800">${full?'⛔ وصلنا الحد — لازم ترجع وحدة قبل ما تطلع الثانية':'الالتزام مضبوط'}</div></div>
     ${outCardHTML()}
+    ${backCard}
     <div class="grid2"><div class="card"><div class="ch"><h3>طلبات معلّقة (${waPend.length})</h3></div><div class="cb">${reqHtml}</div></div>
       <div class="card"><div class="ch"><h3>آخر الإجراءات</h3></div><div class="cb">${done}</div></div></div>`;
 };
@@ -1041,6 +1054,13 @@ RENDER.settings=()=>{
         <div class="fld"><label>الحد الأقصى للخارجات في نفس الوقت</label>${seg('s_max',[2,3,4,5],SETTINGS.max)}</div>
         <div class="fld"><label>عدد الغطاء (ريليف) لكل وردية</label>${seg('s_fl',[1,2,3],SETTINGS.floaters)}</div>
       </div></div>
+      <div class="card"><div class="ch"><h3>⏱️ مدد طلبات الواتساب والتنبيهات</h3></div><div class="cb">
+        <div class="fld"><label>مدة البريك (دقيقة)</label>${seg('wd_break',[30,45,60,90],waDurFor('break'))}</div>
+        <div class="fld"><label>مدة دورة المياه (دقيقة)</label>${seg('wd_wc',[10,15,20,30],waDurFor('wc'))}</div>
+        <div class="fld"><label>مدة الاستئذان (دقيقة)</label>${seg('wd_leave',[15,30,45,60],waDurFor('leave'))}</div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px">عند الموافقة يصل الموظفة تنبيه بعدم تجاوز هذه المدة، وقبل انتهائها بـ10 دقائق تذكير، وبعد تجاوزها بـ10 دقائق يسألها البوت «هل أنتِ في موقعك؟».</div>
+        <button class="btn ok" style="width:100%;margin-top:8px" onclick="saveSettings()">حفظ المدد</button>
+      </div></div>
       <div class="card"><div class="ch"><h3>الحضور والالتزام</h3></div><div class="cb">
         <div class="fld"><label>مهلة التأخير المسموحة قبل احتسابه تأخيراً (دقيقة)</label>${seg('s_late',[5,10,15,20],SETTINGS.lateGrace)}</div>
         <div class="fld"><label>يُحتسب غياباً بعد (دقيقة) من بداية الوردية</label>${seg('s_abs',[30,45,60,90],SETTINGS.absenceAfter)}</div>
@@ -1060,6 +1080,8 @@ RENDER.settings=()=>{
     </div>`;
   const bind=(id,key,fn)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS[key]=fn(b.dataset.v);RENDER.settings();});
   bind('s_dur','dur',Number);bind('s_course','courseDur',Number);bind('s_max','max',Number);bind('s_fl','floaters',Number);
+  const bindW=(id,t)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS.waDur=SETTINGS.waDur||{};SETTINGS.waDur[t]=Number(b.dataset.v);RENDER.settings();});
+  bindW('wd_break','break');bindW('wd_wc','wc');bindW('wd_leave','leave');
   bind('s_late','lateGrace',Number);bind('s_abs','absenceAfter',Number);
   bind('s_rot','autoRotate',v=>v==='1');bind('s_alert','alertShortage',v=>v==='1');
 };

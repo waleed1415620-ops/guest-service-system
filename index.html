@@ -366,6 +366,18 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovOtp">
+  <div class="modal" style="width:min(440px,100%)">
+    <div class="mh"><h3>رمز التحقق</h3><button class="iconbtn" onclick="otpCancel()">✕</button></div>
+    <div class="mb">
+      <div id="otpMsg" style="font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:14px"></div>
+      <div class="fld"><input id="otpCode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="• • • • • •" style="text-align:center;letter-spacing:10px;font-size:22px;font-weight:800" onkeydown="if(event.key==='Enter')verifyOtp()"></div>
+      <button class="btn ok" style="width:100%" onclick="verifyOtp()">تأكيد ودخول</button>
+      <button class="btn no" style="width:100%;margin-top:8px" onclick="resendOtp()">إعادة إرسال الرمز</button>
+      <button id="otpSkip" class="btn no" style="width:100%;margin-top:8px;display:none;border-color:rgba(202,168,94,.5);color:var(--gold2)" onclick="otpSkip()">تخطّي ودخول (الواتساب ما اشتغل)</button>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ovViol">
   <div class="modal">
     <div class="mh"><h3>تسجيل مخالفة</h3><button class="iconbtn" onclick="closeOv('ovViol')">✕</button></div>
@@ -932,6 +944,7 @@ function saveWA(){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.phone=(($('#waPhone')|
 function setWaBot(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.botOn=v;saveSettings();RENDER.messages();}
 function setWaSign(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.signOn=v;saveSettings();RENDER.messages();}
 function setWaCov(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.covOn=v;saveSettings();RENDER.messages();}
+function setWaOtp(v){SETTINGS.wa=SETTINGS.wa||{};SETTINGS.wa.otpOn=v;if(v&&!SETTINGS.wa.otpEmail){try{sb.auth.getUser().then(u=>{const em=u&&u.data&&u.data.user&&u.data.user.email;if(em){SETTINGS.wa.otpEmail=em;saveSettings();}});}catch(e){}}saveSettings();RENDER.messages();}
 let WAMSGS=[];
 async function loadWAMsgs(){try{const r=await sb.from('wa_messages').select('*').order('created_at',{ascending:false}).limit(60);WAMSGS=r.data||[];}catch(e){WAMSGS=[];}}
 RENDER.messages=async()=>{await loadWAMsgs();
@@ -952,6 +965,9 @@ RENDER.messages=async()=>{await loadWAMsgs();
         <div class="fld"><label>البوت والرد الآلي</label>${tog(wa.botOn,'setWaBot')}</div>
         <div class="fld"><label>إرسال المخالفات للموظفات للتوقيع الإلكتروني</label>${tog(wa.signOn,'setWaSign')}</div>
         <div class="fld"><label>إشعارات التغطية والبريك</label>${tog(wa.covOn,'setWaCov')}</div>
+        <div style="height:1px;background:var(--line2);margin:6px 0 10px"></div>
+        <div class="fld"><label>رمز تحقق عند دخولك أنت (OTP على واتساب) <span style="color:var(--muted);font-weight:500">· لرقمك فقط — الموظفون يدخلون مباشرة</span></label>${tog(wa.otpOn,'setWaOtp')}</div>
+        <div class="fld"><label>يُرسل الرمز إلى</label><input dir="ltr" value="${SETTINGS.adminPhone||'—'}" readonly style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);font-family:inherit;font-size:13px;text-align:left"><div style="font-size:11px;color:var(--muted);margin-top:6px">غيّره من «حسابي» (اسمك بالأعلى) · يُرسل للإيميل <b dir="ltr">${(wa.otpEmail||'—')}</b></div></div>
       </div></div>
     </div>
     <div class="card"><div class="ch"><h3>التوقيع الإلكتروني للمخالفات — الطريقة الموصى بها</h3></div><div class="cb" style="font-size:13px;line-height:2;color:var(--dim)">
@@ -1064,9 +1080,55 @@ async function doLogin(){
   let res;
   if(SIGNUP){res=await sb.auth.signUp({email,password:pass});
     if(!res.error){ if(res.data&&res.data.session){startApp();} else {msg.style.color='var(--gold2)';msg.textContent='تم إنشاء الحساب ✓ افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول';toggleSignup();} return;}
-  }else{res=await sb.auth.signInWithPassword({email,password:pass}); if(!res.error){startApp();return;}}
+  }else{res=await sb.auth.signInWithPassword({email,password:pass}); if(!res.error){afterLogin(email);return;}}
   msg.style.color='var(--abs)';msg.textContent=authErr(res.error);
 }
+// رمز تحقق عند الدخول — لرقم الأدمن فقط، والموظفون يدخلون مباشرة
+let _otp={code:'',exp:0,phone:''};
+async function afterLogin(email){
+  try{await loadSettings();}catch(e){}
+  const wa=SETTINGS.wa||{};
+  const otpEmail=(wa.otpEmail||'').trim().toLowerCase();
+  const phone=normPhone(SETTINGS.adminPhone||'');
+  if(wa.otpOn && otpEmail && phone && (email||'').trim().toLowerCase()===otpEmail){ startLoginOtp(phone); return; }
+  startApp();
+}
+async function sendOtpWA(phone,code){
+  try{
+    const r=await sb.functions.invoke('whatsapp-send',{body:{to:phone,template:'login_code',otp:code,lang:'ar'}});
+    const d=r.data; const ok=!!(d&&d.ok&&d.data&&d.data.messages&&d.data.messages[0]);
+    const err=ok?'':((d&&d.data&&d.data.error&&d.data.error.message)||(d&&d.error)||(r.error&&r.error.message)||'فشل الإرسال');
+    try{await sb.from('wa_messages').insert({to_name:'رمز دخول',to_phone:phone,body:'[login_code] رمز تحقق تسجيل الدخول',template:'login_code',status:ok?'sent':'failed',error:err,wamid:ok?d.data.messages[0].id:''});}catch(e){}
+    return ok?{ok:true}:{ok:false,err};
+  }catch(e){return {ok:false,err:String((e&&e.message)||e)};}
+}
+async function startLoginOtp(phone){
+  const code=(''+Math.floor(100000+Math.random()*900000));
+  _otp={code,exp:Date.now()+5*60000,phone};
+  const el=$('#otpCode'); if(el)el.value='';
+  const sk=$('#otpSkip'); if(sk)sk.style.display='none';
+  const m=$('#otpMsg'); if(m){m.textContent='نرسل لك رمز التحقق على واتساب رقمك...';m.style.color='var(--muted)';}
+  openOv('ovOtp'); if(el)setTimeout(()=>el.focus(),120);
+  const s=await sendOtpWA(phone,code);
+  if(m){if(s.ok){m.innerHTML='أرسلنا رمزًا من 6 أرقام على واتساب رقمك <b dir="ltr">'+phone+'</b> — أدخله للمتابعة. صالح 5 دقائق.';m.style.color='var(--gold2)';}
+    else{m.textContent='تعذّر إرسال الرمز ('+s.err+'). تقدر تكمل الدخول بدون رمز.';m.style.color='var(--abs)';if(sk)sk.style.display='block';}}
+}
+function verifyOtp(){
+  const v=(($('#otpCode')||{}).value||'').replace(/\D/g,''); const m=$('#otpMsg');
+  if(!_otp.code){if(m){m.textContent='اطلب رمزًا جديدًا';m.style.color='var(--abs)';}return;}
+  if(Date.now()>_otp.exp){if(m){m.textContent='انتهت صلاحية الرمز — اضغط إعادة إرسال';m.style.color='var(--abs)';}return;}
+  if(v===_otp.code){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
+  else if(m){m.textContent='الرمز غير صحيح — حاول مرة أخرى';m.style.color='var(--abs)';}
+}
+async function resendOtp(){
+  if(!_otp.phone)return; const code=(''+Math.floor(100000+Math.random()*900000));
+  _otp.code=code;_otp.exp=Date.now()+5*60000; const m=$('#otpMsg');
+  if(m){m.textContent='نعيد الإرسال...';m.style.color='var(--muted)';}
+  const s=await sendOtpWA(_otp.phone,code);
+  if(m){if(s.ok){m.textContent='أرسلنا رمزًا جديدًا على واتساب';m.style.color='var(--gold2)';}else{m.textContent='تعذّر الإرسال: '+s.err;m.style.color='var(--abs)';const sk=$('#otpSkip');if(sk)sk.style.display='block';}}
+}
+function otpSkip(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
+async function otpCancel(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');try{await sb.auth.signOut();}catch(e){}location.reload();}
 async function doLogout(){await sb.auth.signOut();location.reload();}
 async function changePass(){const a=(($('#npass1')||{}).value||''),b=(($('#npass2')||{}).value||'');if(a.length<8){toast('كلمة المرور 8 أحرف على الأقل','abs');return;}if(a!==b){toast('كلمتا المرور غير متطابقتين','abs');return;}const r=await sb.auth.updateUser({password:a});if(r.error){toast('تعذّر التغيير: '+r.error.message,'abs');return;}$('#npass1').value='';$('#npass2').value='';toast('تم تغيير كلمة المرور ✓','ok');}
 function normPhone(s){let d=String(s||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('966'))d=d.slice(3);if(d.startsWith('0'))d=d.slice(1);d=d.slice(0,9);return d?('+966 '+d):'';}

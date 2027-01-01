@@ -360,7 +360,7 @@ button{font-family:inherit;cursor:pointer}
       <div class="fld"><label>نوع المخالفة</label><select id="vType">
         <option>تأخّر عن الوردية</option><option>انسحاب من الموقع</option><option>تجاوز مدة البريك</option>
         <option>مخالفة الزي / المظهر</option><option>شكوى ضيف</option><option>عدم الالتزام بالتعليمات</option></select></div>
-      <div class="fld"><label>الدرجة</label><div class="seg" id="vSev"><button data-s="low" class="on">بسيطة</button><button data-s="mid">متوسطة</button><button data-s="high">جسيمة</button></div></div>
+      <div class="fld"><label>الدرجة</label><div class="seg" id="vSev"><button data-s="low" class="on">منخفضة</button><button data-s="mid">متوسطة</button><button data-s="high">عالية</button></div></div>
       <div class="fld"><label>ملاحظة المشرف</label><textarea id="vNote" rows="2" placeholder="تفاصيل مختصرة…"></textarea></div>
       <button class="btn ok" style="width:100%" onclick="addViol()">حفظ المخالفة</button>
     </div>
@@ -447,7 +447,7 @@ function setWeek(n){WK=n;RENDER.schedule();}
 /* ============ NAV ============ */
 const NAVS=[
   {id:'dashboard',t:'الرئيسية',i:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'},
-  {id:'schedule',t:'الجدولة وتسكين المواقع',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'},
+  {id:'schedule',t:'الجدول',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'},
   {id:'requests',t:'الطلبات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
@@ -555,18 +555,19 @@ function dispatchPerson(name){const wk=dWk(),cs=dSh();const pool=field(wk,cs).fi
   (DISPATCH[wk+'|'+cs]=DISPATCH[wk+'|'+cs]||[]).push({name,to:F[best].loc});RENDER.dashboard();renderLocModal();toast(name+' → '+F[best].loc+' · غطّت '+COV[name],'wa');}
 function undispatch(toLoc){const arr=DISPATCH[dWk()+'|'+dSh()]||[];for(let i=arr.length-1;i>=0;i--){if(arr[i].to===toLoc){const nm=arr[i].name;if(COV[nm])COV[nm]--;arr.splice(i,1);break;}}RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();}
 
-/* ============ الجدولة وتسكين المواقع ============ */
+/* ============ الجدول ============ */
 RENDER.schedule=()=>{
-  const shTabs=`<div class="seg">${DATA.shifts.map(s=>`<button class="${SCHSH===s.id?'on':''}" onclick="SCHSH=${s.id};RENDER.schedule()">${s.name}</button>`).join('')}</div>`;
   const wkTabs=`<div class="seg">${DATA.weeks.map((w,i)=>`<button class="${WK===i+1?'on':''}" onclick="setWeek(${i+1})">${w}</button>`).join('')}</div>`;
-  const raw=(DATA.data[WK]&&DATA.data[WK][SCHSH])||[];
-  const rows=raw.map(L=>{const staff=(L.staff||[]).map(m=>`<span><b>${m.n}</b> <span style="font-size:11px;color:var(--muted)">· ${m.co||''} · راحة: ${m.rest||'—'}</span></span>`).join('<br>')||'<span style="color:var(--muted)">—</span>';
-    return `<tr><td style="white-space:nowrap;font-weight:800;vertical-align:top">${L.loc}</td><td style="vertical-align:top;line-height:1.95">${staff}</td></tr>`;}).join('');
-  $('#v-schedule').innerHTML=`<div class="vhead"><div><h2>الجدولة وتسكين المواقع</h2><p>اختر الوردية ثم الأسبوع ليظهر تسكين المواقع حسب الكشف</p></div></div>
-    <div style="margin-bottom:11px">${shTabs}</div>
+  const shiftCls=['n1','n2','n3'];
+  const cards=DATA.shifts.map((s,si)=>{
+    const raw=(DATA.data[WK]&&DATA.data[WK][s.id])||[];
+    const rows=raw.map(L=>{const staff=(L.staff||[]).map(m=>`<div style="padding:2px 0;line-height:1.4"><b>${m.n}</b><div style="color:var(--muted);font-size:10.5px">${m.co||''} · راحة ${m.rest||'—'}</div></div>`).join('')||'<span style="color:var(--muted)">—</span>';
+      return `<tr><td style="white-space:nowrap;font-weight:800;vertical-align:top;color:var(--gold2);font-size:12px">${L.loc}</td><td style="vertical-align:top">${staff}</td></tr>`;}).join('');
+    return `<div class="sc ${shiftCls[si]}"><div class="sch"><div class="t">${s.name}</div><div class="h">${h12(s.hours)}</div></div><div class="scb" style="padding:0"><table class="vtable" style="font-size:12px"><tbody>${rows}</tbody></table></div></div>`;
+  }).join('');
+  $('#v-schedule').innerHTML=`<div class="vhead"><div><h2>الجدول</h2><p>اختر الأسبوع ليظهر الكشف كامل بورديّاته الثلاث</p></div></div>
     <div style="margin-bottom:16px">${wkTabs}</div>
-    <div class="card"><div class="ch"><h3>تدوير الأسبوع — ${DATA.shifts[SCHSH-1].name} · ${DATA.weeks[WK-1]}</h3></div><div class="cb" style="padding:4px">
-      <table class="vtable"><thead><tr><th style="width:1%;white-space:nowrap">الموقع</th><th>الموظفات</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    <div class="shiftcards">${cards}</div>`;
 };
 
 /* ============ مخطّط البريك ============ */
@@ -705,7 +706,7 @@ RENDER.report=()=>{
 /* ============ المخالفات ============ */
 function allNames(){const s=new Set();DATA.shifts.forEach(sh=>field(LW(),sh.id).forEach(L=>L.staff.forEach(m=>s.add(m.n))));return[...s];}
 RENDER.violations=()=>{
-  const rows=VIOL.map(v=>{const sl={low:'بسيطة',mid:'متوسطة',high:'جسيمة'}[v.sev];
+  const rows=VIOL.map(v=>{const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'}[v.sev];
     return `<tr><td><b>${v.emp}</b></td><td>${v.loc||'—'}</td><td>${v.type}</td><td><span class="sev ${v.sev}">${sl}</span></td><td style="color:var(--muted)">${v.note}</td><td style="color:var(--muted);font-variant-numeric:tabular-nums">${v.at}</td></tr>`;}).join('');
   $('#v-violations').innerHTML=`<div class="vhead"><div><h2>المخالفات والشكاوى <span class="demo">بيانات الكشف</span></h2><p>سجل موثّق لكل موظفة — تأخير، انسحاب، تجاوز بريك، شكاوى الضيوف</p></div>
     <button class="btn ok" onclick="openViol()">+ تسجيل مخالفة</button></div>

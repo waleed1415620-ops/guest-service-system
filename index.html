@@ -379,6 +379,13 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovEmpViol">
+  <div class="modal">
+    <div class="mh"><h3 id="evTitle">المخالفات</h3><button class="iconbtn" onclick="closeOv('ovEmpViol')">✕</button></div>
+    <div class="mb"><div id="evBody"></div></div>
+  </div>
+</div>
+
 <div class="ov" id="ovLoc"><div class="modal" style="width:min(580px,100%)"><div class="mh"><h3 id="ovLocTitle">الموقع</h3><button class="iconbtn" onclick="closeOv('ovLoc')">✕</button></div><div class="mb" id="ovLocBody" style="max-height:72vh;overflow-y:auto"></div></div></div>
 
 <div class="toast" id="toast"><span class="wa"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.2 14.8l-.3-.2-2.8.8.8-2.7-.2-.3A8 8 0 0 1 12 4z"/></svg></span><span id="toastMsg"></span></div>
@@ -530,7 +537,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
     const fair=L.pool&&!offToday&&covOf(m.n)===minCov;
     const covChip=L.pool?`<span class="chip ${fair?'c-ok':'c-off'}" style="font-size:11px">غطّت اليوم: ${covOf(m.n)}${fair?' · الأعدل ✓':''}</span>`:'';
     const moveBtn=(L.pool&&live&&!offToday)?`<button class="btn ${fair?'ok':'no'}" style="padding:7px 12px" onclick="dispatchPerson('${m.n}')">تحريك →</button>`:'';
-    return `<div class="emp" style="flex-wrap:wrap;${offToday?'opacity:.7':''}"><div class="av">${initials(m.n)}</div><div style="min-width:0;flex:1"><div class="en">${m.n}</div><div class="el">${m.co} · ${m.ph} · راحة: ${m.rest||'—'}${offToday?' <span style="color:var(--gold2)">· راحتها هذا اليوم</span>':''}${st==='brk'?' <span style="color:var(--brk)">· بريك الآن — غطاء يغطّيها</span>':''}</div></div>${covChip}<span class="chip ${cls}">${txt}</span>${moveBtn}${btns}</div>`;}).join('');
+    return `<div class="emp" style="flex-wrap:wrap;${offToday?'opacity:.7':''}"><div class="av">${initials(m.n)}</div><div style="min-width:0;flex:1"><div class="en">${m.n}</div><div class="el">${m.co} · ${m.ph} · راحة: ${m.rest||'—'}${offToday?' <span style="color:var(--gold2)">· راحتها هذا اليوم</span>':''}${st==='brk'?' <span style="color:var(--brk)">· بريك الآن — غطاء يغطّيها</span>':''}</div><div style="display:flex;align-items:center;gap:9px;margin-top:5px;flex-wrap:wrap"><span style="font-size:13px;letter-spacing:1px" title="التقييم">${starBar(empRating(m.n))}</span>${empViols(m.n).length?`<button onclick="showEmpViol('${m.n}')" style="background:var(--absb);color:var(--abs);border:1px solid rgba(255,107,107,.45);border-radius:999px;min-width:24px;height:24px;font-size:11.5px;font-weight:900;padding:0 7px;cursor:pointer" title="عدد المخالفات — اضغط للتفاصيل">⚠ ${empViols(m.n).length}</button>`:`<span style="font-size:10.5px;color:var(--ok)">بدون مخالفات</span>`}</div></div>${covChip}<span class="chip ${cls}">${txt}</span>${moveBtn}${btns}</div>`;}).join('');
   let head='';
   if(L.pool)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">⚖ الترتيب العادل: الأقل تغطية يطلع أول ومعلّم «الأعدل ✓». زر «اسحب من التغطيات» يختار الأعدل تلقائياً، ومحاولة تحريك وحدة غطّت أكثر من غيرها تُمنع حتى ما يصير ظلم.</div>`;
   else if(live&&p<L.req){const dsp=(DISPATCH[wk+'|'+cs]||[]).filter(d=>d.to===L.loc).length;const poolL=F.find(x=>x.pool);const availCov=poolL?poolL.staff.filter(m=>m.rest!==dDay()):[];const minC=availCov.length?Math.min(...availCov.map(m=>covOf(m.n))):0;const sortedCov=availCov.slice().sort((a,b)=>covOf(a.n)-covOf(b.n));
@@ -538,6 +545,10 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
   $('#ovLocBody').innerHTML=head+staff;}
 function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}}
+function empViols(n){return VIOL.filter(v=>v.emp===n);}
+function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
+function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
+function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>`<div class="alert" style="margin-bottom:9px"><div style="flex:1"><div class="at">${v.type}</div><div class="as">${v.note||'—'} · ${v.at||''}</div></div><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div>`).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
 function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' selected':''}>${x}</option>`).join('');$('#vEmp').value=n;closeOv('ovLoc');openOv('ovViol');}
 let MOVESRC=null;
 function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
@@ -760,6 +771,7 @@ $('#btnProfile').onclick=()=>openOv('ovProfile');
 $('#ovProfile').onclick=e=>{if(e.target.id==='ovProfile')closeOv('ovProfile')};
 $('#ovViol').onclick=e=>{if(e.target.id==='ovViol')closeOv('ovViol')};
 $('#ovMove').onclick=e=>{if(e.target.id==='ovMove')closeOv('ovMove')};
+$('#ovEmpViol').onclick=e=>{if(e.target.id==='ovEmpViol')closeOv('ovEmpViol')};
 $('#ovLoc').onclick=e=>{if(e.target.id==='ovLoc')closeOv('ovLoc')};
 $$('#vSev button').forEach(b=>b.onclick=()=>{$$('#vSev button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
 

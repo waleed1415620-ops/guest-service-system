@@ -228,7 +228,8 @@ button{font-family:inherit;cursor:pointer}
 .vtable tbody tr:last-child td{border-bottom:none}
 .vtable thead th:first-child,.vtable tbody td:first-child{padding-inline-start:20px}
 .vtable tbody td:first-child{color:var(--text)}
-.vtable td[dir=ltr]{font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.vtable th:not(:first-child),.vtable td:not(:first-child){border-inline-start:1px solid var(--line2)}
+.vtable td[dir=ltr]{font-variant-numeric:tabular-nums;letter-spacing:.5px;text-align:right}
 .sev{font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px}
 .sev.low{background:var(--wcb);color:var(--wc)}.sev.mid{background:var(--lateb);color:var(--late)}.sev.high{background:var(--absb);color:var(--abs)}
 /* Schedule */
@@ -941,7 +942,7 @@ function drawEmpShell(){const sh=empShifts();
 }
 function fillEmp(){const el=$('#empBody');if(!el)return;const q=(EMPQ||'').trim();const list=EMP.filter(e=>(EMPSH===0||e.shift===EMPSH)&&(!q||(e.name||'').includes(q)));const cc=$('#empCount');if(cc)cc.textContent='· '+list.length+' موظف/ة';
   el.innerHTML=list.map(e=>{const at=ATT[(e.name||'').trim()];const atChip=at?`<span class="chip ${/غياب/.test(at.st)?'c-abs':/تأخير|متأخر/.test(at.st)?'c-late':'c-ok'}">${at.st}${at.in?' · '+at.in:''}${at.out?' - '+at.out:''}</span>`:'<span style="color:var(--muted);font-size:11px">—</span>';
-    return `<tr><td style="font-weight:800">${e.name}</td><td>${e.company||'—'}</td><td dir="ltr">${e.phone||'—'}</td><td>${e.rest_day||'—'}</td><td>الوردية ${e.shift}</td><td>${atChip}</td></tr>`;}).join('')||'<tr><td colspan="6" style="color:var(--muted)">لا نتائج</td></tr>';
+    return `<tr><td style="font-weight:800">${e.name}</td><td>${e.company||'—'}</td><td dir="ltr" style="text-align:right">${e.phone||'—'}</td><td>${e.rest_day||'—'}</td><td>الوردية ${e.shift}</td><td>${atChip}</td></tr>`;}).join('')||'<tr><td colspan="6" style="color:var(--muted)">لا نتائج</td></tr>';
 }
 function csvCell(c){return `"${(''+(c==null?'':c)).replace(/"/g,'""')}"`;}
 function exportEmployees(){const list=EMP.filter(e=>EMPSH===0||e.shift===EMPSH);const head=['الاسم','الشركة','الجوال','يوم الراحة','الوردية','الحضور'];const lines=[head.map(csvCell).join(',')];list.forEach(e=>{const at=ATT[(e.name||'').trim()];lines.push([e.name,e.company||'',e.phone||'',e.rest_day||'','الوردية '+e.shift,at?at.st:''].map(csvCell).join(','));});const csv='\ufeff'+lines.join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='كشف_الموظفين.csv';document.body.appendChild(a);a.click();a.remove();toast('تم تنزيل الكشف','ok');}

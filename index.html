@@ -352,8 +352,9 @@ button{font-family:inherit;cursor:pointer}
       <div style="display:flex;align-items:center;gap:13px;margin-bottom:18px">
         <div class="avatar" style="width:54px;height:54px;font-size:17px">و ش</div>
         <div><div style="font-weight:900;font-size:17px">وليد شعبان</div><div style="color:var(--muted);font-size:12.5px">مدير خدمة الضيف ومركز الاتصال</div></div></div>
-      <div class="fld"><label>البريد الإلكتروني <span style="color:var(--gold2)">· يُعدّل من الأدمن فقط</span></label><input id="pfEmail" value="" readonly style="opacity:.7"></div>
-      <div class="fld"><label>رقم الجوال <span style="color:var(--gold2)">· يُعدّل من الأدمن فقط</span></label><input id="pfPhone" value="+966 5X XXX XXXX" readonly style="opacity:.7"></div>
+      <div class="fld"><label>البريد الإلكتروني <span class="pfLock" style="color:var(--gold2)">· يُعدّل من الأدمن فقط</span></label><input id="pfEmail" dir="ltr" value="" readonly style="opacity:.7"></div>
+      <div class="fld"><label>رقم الجوال <span class="pfLock" style="color:var(--gold2)">· يُعدّل من الأدمن فقط</span></label><input id="pfPhone" dir="ltr" value="" placeholder="+966 5X XXX XXXX" readonly style="opacity:.7"></div>
+      <button id="pfSaveInfo" class="btn ok" style="width:100%;display:none" onclick="saveProfileInfo()">حفظ البريد والجوال</button>
       <div style="height:1px;background:var(--line2);margin:18px 0"></div>
       <div style="font-weight:800;margin-bottom:12px">تغيير كلمة المرور</div>
       <div class="fld"><label>كلمة المرور الجديدة</label><input id="npass1" type="password" placeholder="٨ أحرف على الأقل"></div>
@@ -1068,7 +1069,14 @@ async function doLogin(){
 }
 async function doLogout(){await sb.auth.signOut();location.reload();}
 async function changePass(){const a=(($('#npass1')||{}).value||''),b=(($('#npass2')||{}).value||'');if(a.length<8){toast('كلمة المرور 8 أحرف على الأقل','abs');return;}if(a!==b){toast('كلمتا المرور غير متطابقتين','abs');return;}const r=await sb.auth.updateUser({password:a});if(r.error){toast('تعذّر التغيير: '+r.error.message,'abs');return;}$('#npass1').value='';$('#npass2').value='';toast('تم تغيير كلمة المرور ✓','ok');}
-async function openProfile(){try{const u=await sb.auth.getUser();const em=u&&u.data&&u.data.user&&u.data.user.email;if(em&&$('#pfEmail'))$('#pfEmail').value=em;}catch(e){}openOv('ovProfile');}
+async function openProfile(){try{const u=await sb.auth.getUser();const em=u&&u.data&&u.data.user&&u.data.user.email;if(em&&$('#pfEmail'))$('#pfEmail').value=em;}catch(e){}
+  if($('#pfPhone'))$('#pfPhone').value=(SETTINGS.adminPhone||'');
+  const admin=CURRENT_ROLE==='admin';
+  ['#pfEmail','#pfPhone'].forEach(s=>{const el=$(s);if(el){el.readOnly=!admin;el.style.opacity=admin?'1':'.7';}});
+  if($('#pfSaveInfo'))$('#pfSaveInfo').style.display=admin?'block':'none';
+  $$('.pfLock').forEach(e=>{e.style.display=admin?'none':'inline';});
+  openOv('ovProfile');}
+async function saveProfileInfo(){const em=(($('#pfEmail')||{}).value||'').trim();const ph=(($('#pfPhone')||{}).value||'').trim();SETTINGS.adminPhone=ph;try{await sb.from('app_settings').update({data:SETTINGS,updated_at:new Date().toISOString()}).eq('id',1);}catch(e){}let cur='';try{cur=(await sb.auth.getUser()).data.user.email;}catch(e){}if(em&&em!==cur){const r=await sb.auth.updateUser({email:em});if(r.error){toast('تعذّر تغيير البريد: '+r.error.message,'abs');return;}toast('حُفظ — أُرسل رابط تأكيد للبريد الجديد','ok');return;}toast('تم حفظ البيانات ✓','ok');}
 const ROLEAR={admin:'مدير',supervisor:'مشرف/ة',employee:'موظفة'};
 RENDER.users=()=>{
   $('#v-users').innerHTML=`<div class="vhead"><div><h2>المستخدمون والصلاحيات</h2><p>أضف مستخدمين وحدّد صلاحياتهم — يدخلون فوراً بالبريد وكلمة المرور بدون تأكيد إيميل</p></div></div>

@@ -448,13 +448,10 @@ function setWeek(n){WK=n;RENDER.schedule();}
 const NAVS=[
   {id:'dashboard',t:'الرئيسية',i:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'},
   {id:'schedule',t:'الجدولة وتسكين المواقع',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'},
-  {id:'breaks',t:'مخطّط البريك',i:'<path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/><path d="M6 1v3M10 1v3M14 1v3"/>'},
-  {id:'shifts',t:'الورديات',i:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'},
-  {id:'requests',t:'الاستئذانات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
+  {id:'requests',t:'الطلبات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
   {id:'violations',t:'المخالفات',i:'<path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/>'},
-  {id:'ideas',t:'مقترحات التطوير',i:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c1 1 1 2 1 3h6c0-1 0-2 1-3a7 7 0 0 0-4-12z"/>'},
   {id:'settings',t:'الإعدادات',i:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/>'},
 ];
 function renderNav(){
@@ -494,7 +491,7 @@ RENDER.dashboard=()=>{
     {b:'var(--absb)',c:'var(--abs)',i:'tri',t:`مواقع تحت المطلوب: ${F.filter((L,li)=>dPresent(wk,cs,li)<L.req).length}`,s:'المواقع الحمراء/البرتقالية تحتاج تغطية هذا اليوم'},
     {b:'var(--okb)',c:'var(--ok)',i:'check',t:`المشرف: ${info.sup?info.sup.staff[0].n:'—'}`,s:`المساعد: ${info.asst?info.asst.staff[0].n:'—'} · الفريق ${info.team}`},
   ]:[
-    {b:'var(--excb)',c:'var(--exc)',i:'msg',t:`${REQS.filter(r=>r.st==='pending').length} طلبات استئذان بانتظارك`,s:'افتح شاشة الاستئذانات للموافقة'},
+    {b:'var(--excb)',c:'var(--exc)',i:'msg',t:`${REQS.filter(r=>r.st==='pending').length} طلبات بانتظارك`,s:'افتح شاشة الطلبات للموافقة'},
     {b:'var(--brkb)',c:'var(--brk)',i:'clock',t:`${out} خارج المواقع الآن`,s:`الحد الأقصى ${SETTINGS.max} بنفس الوقت`},
     {b:'var(--absb)',c:'var(--abs)',i:'tri',t:`${abs} غياب · ${late} تأخير`,s:abs+late?'يحتاج متابعة وتغطية':'لا يوجد — الحضور مكتمل'},
     {b:'var(--okb)',c:'var(--ok)',i:'check',t:`المشرف: ${info.sup?info.sup.staff[0].n:'—'}`,s:`المساعد: ${info.asst?info.asst.staff[0].n:'—'} · الفريق ${info.team}`},
@@ -639,7 +636,7 @@ RENDER.requests=()=>{
       <button class="btn ok" ${full?'disabled':''} onclick="approve(${r.id})">موافقة</button>
       <button class="btn no" onclick="reject(${r.id})">رفض</button></div></div>`).join(''):'<p style="color:var(--muted);padding:10px">لا توجد طلبات معلّقة الآن ✦</p>';
   const done=REQS.filter(r=>r.st!=='pending').slice(-5).reverse().map(r=>`<div class="alert"><div class="ab" style="background:${r.st==='ok'?'var(--okb)':'var(--absb)'};color:${r.st==='ok'?'var(--ok)':'var(--abs)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${r.st==='ok'?'M20 6 9 17l-5-5':'M18 6 6 18M6 6l12 12'}"/></svg></div><div><div class="at">${r.name}</div><div class="as">${r.st==='ok'?'تمت الموافقة — أُرسلت رسالة واتساب':'تم الرفض — طُلب إعادة الطلب لاحقاً'}</div></div></div>`).join('')||'<p style="color:var(--muted)">—</p>';
-  $('#v-requests').innerHTML=`<div class="vhead"><div><h2>الاستئذانات والبريك <span class="demo">محاكاة واتساب</span></h2><p>الطلبات تصل من الموظفات عبر واتساب — توافق أو ترفض، والرد يرجع لهن تلقائياً</p></div></div>
+  $('#v-requests').innerHTML=`<div class="vhead"><div><h2>الطلبات <span class="demo">بريك · دورات · استئذان</span></h2><p>كل طلبات الموظفات تظهر هنا — بريك، دورات، استئذان — توافق أو ارفض والرد يرجع لهن</p></div></div>
     <div class="capbar"><div><b style="font-size:21px;color:${full?'var(--abs)':'var(--gold2)'}">${out}</b> <span style="color:var(--muted)">/</span> <b>${max}</b> <span style="color:var(--muted);font-size:13px">خارج المواقع الآن</span></div>
       <div class="cg"><i style="width:${pc}%"></i></div>
       <div style="font-size:12.5px;color:${full?'var(--abs)':'var(--muted)'};font-weight:800">${full?'⛔ وصلنا الحد — لازم ترجع وحدة قبل ما تطلع الثانية':'الالتزام مضبوط'}</div></div>

@@ -420,7 +420,7 @@ let BSH=1;  // وردية مخطّط البريك
 const STAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo='';
-let SETTINGS={dur:30,max:4,floaters:2};
+let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true};
 let CHK=[false,false,false,false,false,false];let SIGN=[false,false];
 
 const STATMAP={ok:['موجودة','c-ok'],brk:['بريك','c-brk'],wc:['دورات','c-wc'],exc:['استئذان','c-exc'],abs:['غياب','c-abs'],late:['تأخير','c-late'],off:['راحة','c-off']};
@@ -568,7 +568,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
     head=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(240,178,74,.35);background:rgba(240,178,74,.08);border-radius:13px"><div style="font-weight:800;color:var(--late);margin-bottom:9px">⚠ يجب توفير البديل — الموقع ناقص ${L.req-p}</div>${availCov.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:7px">المتاحون في التغطيات — اختر بديلاً:</div><div class="qa" style="width:100%;margin:0">${sortedCov.map(m=>`<button class="${covOf(m.n)===minC?'on':''}" onclick="dispatchNamedTo('${m.n}','${L.loc}')">⇄ ${m.n}${covOf(m.n)===minC?' · الأعدل ✓':''}</button>`).join('')}</div>`:`<div style="font-size:12px;color:var(--abs)">التغطيات خلصت — ما فيه أحد متاح الآن</div>`}${dsp?`<button class="btn no" style="margin-top:9px" onclick="undispatch('${L.loc}')">تراجع عن آخر سحب</button>`:''}</div>`;}
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
   $('#ovLocBody').innerHTML=head+staff;}
-function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}}
+function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();setStatRaw(wk,cs,li,si,k);const F=field(wk,cs);const L=F[li];const m=L.staff[si];RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();updateBadges();const gone=['brk','wc','exc','abs','late'].includes(k);if(gone&&!L.pool&&dPresent(wk,cs,li)<L.req){if(SETTINGS.alertShortage!==false)toast('⚠ '+L.loc+' ناقص — وفّر بديل من التغطيات','abs');}else{toast('تم تحديث حالة '+m.n+' → '+STATMAP[k][0],'ok');}}
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
@@ -768,24 +768,40 @@ async function doClose(){const v=VIOL.find(x=>(''+x.id)===(''+CLOSEID));if(!v)re
 async function reopenViol(id){const v=VIOL.find(x=>(''+x.id)===(''+id));if(!v)return;const r=await sb.from('violations').update({status:'open'}).eq('id',v.id);if(r.error){toast('تعذّر: '+r.error.message,'abs');return;}v.status='open';RENDER.violations();toast('تم إعادة فتح المخالفة','ok');}
 
 /* ============ الإعدادات ============ */
+async function loadSettings(){try{const r=await sb.from('app_settings').select('data').eq('id',1).single();if(r.data&&r.data.data)SETTINGS=Object.assign(SETTINGS,r.data.data);}catch(e){}}
+async function saveSettings(){const r=await sb.from('app_settings').update({data:SETTINGS,updated_at:new Date().toISOString()}).eq('id',1);if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}toast('تم حفظ الإعدادات لكل النظام','ok');}
 RENDER.settings=()=>{
-  const durs=[15,30,45,60],maxs=[2,3,4,5];
-  $('#v-settings').innerHTML=`<div class="vhead"><div><h2>الإعدادات</h2><p>ضبط سياسات البريك والاستئذان وقنوات الاستقبال في النظام</p></div></div>
-    <div class="grid2"><div class="card"><div class="ch"><h3>سياسة البريك والاستئذان</h3></div><div class="cb">
-      <div class="fld"><label>مدد البريك المسموحة (دقيقة)</label><div class="seg" id="durOpts">${durs.map(d=>`<button data-d="${d}" class="${SETTINGS.dur===d?'on':''}">${d}</button>`).join('')}</div></div>
-      <div class="fld"><label>الحد الأقصى للخارجات في نفس الوقت</label><div class="seg" id="maxOpts">${maxs.map(m=>`<button data-m="${m}" class="${SETTINGS.max===m?'on':''}">${m}</button>`).join('')}</div></div>
-      <div class="fld"><label>عدد الغطاء (ريليف) لكل وردية</label><div class="seg" id="flOpts">${[1,2,3].map(f=>`<button data-f="${f}" class="${SETTINGS.floaters===f?'on':''}">${f}</button>`).join('')}</div></div>
-      <div class="fld"><label>رقم واتساب استقبال الطلبات</label><input value="+966 5X XXX XXXX"></div>
-      <button class="btn ok" onclick="toast('تم حفظ الإعدادات','ok')">حفظ الإعدادات</button>
-    </div></div>
-    <div class="card"><div class="ch"><h3>صلاحيات ووصول</h3></div><div class="cb">
-      <div class="alert"><div class="ab" style="background:var(--gold-soft);color:var(--gold2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg></div><div><div class="at">بيانات الموظفات (إيميل/جوال)</div><div class="as">الإضافة والتعديل — صلاحية الأدمن فقط</div></div></div>
-      <div class="alert"><div class="ab" style="background:var(--excb);color:var(--exc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M15 8a3 3 0 1 0 0-.1M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></svg></div><div><div class="at">أدوار النظام</div><div class="as">أدمن · مشرف وردية · مساعد مشرف · موظفة</div></div></div>
-      <div class="alert"><div class="ab" style="background:var(--okb);color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="at">التدوير التلقائي</div><div class="as">تثبيت موظفة في موقع أو استثناؤها من التناوب</div></div></div>
-    </div></div></div>`;
-  $$('#durOpts button').forEach(b=>b.onclick=()=>{SETTINGS.dur=+b.dataset.d;RENDER.settings();});
-  $$('#maxOpts button').forEach(b=>b.onclick=()=>{SETTINGS.max=+b.dataset.m;RENDER.settings();});
-  $$('#flOpts button').forEach(b=>b.onclick=()=>{SETTINGS.floaters=+b.dataset.f;RENDER.settings();});
+  const seg=(id,vals,cur)=>`<div class="seg" id="${id}">${vals.map(v=>`<button data-v="${v}" class="${cur===v?'on':''}">${v}</button>`).join('')}</div>`;
+  const tog=(id,on)=>`<div class="seg" id="${id}"><button data-v="1" class="${on?'on':''}">مُفعّل</button><button data-v="0" class="${!on?'on':''}">مُعطّل</button></div>`;
+  $('#v-settings').innerHTML=`<div class="vhead"><div><h2>الإعدادات</h2><p>مركز التحكم بسياسات النظام — البريك، الدورات، الحضور، والتنبيهات · تُحفظ لكل النظام</p></div></div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h3>سياسة البريك والدورات</h3></div><div class="cb">
+        <div class="fld"><label>مدة البريك المسموحة (دقيقة)</label>${seg('s_dur',[15,30,45,60],SETTINGS.dur)}</div>
+        <div class="fld"><label>مدة الدورة / التدريب (دقيقة)</label>${seg('s_course',[30,45,60,90],SETTINGS.courseDur)}</div>
+        <div class="fld"><label>الحد الأقصى للخارجات في نفس الوقت</label>${seg('s_max',[2,3,4,5],SETTINGS.max)}</div>
+        <div class="fld"><label>عدد الغطاء (ريليف) لكل وردية</label>${seg('s_fl',[1,2,3],SETTINGS.floaters)}</div>
+      </div></div>
+      <div class="card"><div class="ch"><h3>الحضور والالتزام</h3></div><div class="cb">
+        <div class="fld"><label>مهلة التأخير المسموحة قبل احتسابه تأخيراً (دقيقة)</label>${seg('s_late',[5,10,15,20],SETTINGS.lateGrace)}</div>
+        <div class="fld"><label>يُحتسب غياباً بعد (دقيقة) من بداية الوردية</label>${seg('s_abs',[30,45,60,90],SETTINGS.absenceAfter)}</div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px">تُستخدم هذه القيم كسياسة معتمدة عند مراجعة كشف الحضور والانصراف.</div>
+      </div></div>
+      <div class="card"><div class="ch"><h3>الأتمتة والتنبيهات</h3></div><div class="cb">
+        <div class="fld"><label>التدوير التلقائي للمواقع</label>${tog('s_rot',SETTINGS.autoRotate!==false)}</div>
+        <div class="fld"><label>تنبيه فوري عند نقص التغطية</label>${tog('s_alert',SETTINGS.alertShortage!==false)}</div>
+        <div class="fld"><label>رقم واتساب استقبال الطلبات</label><input id="setWa" dir="ltr" oninput="SETTINGS.waNumber=this.value" placeholder="+966 5X XXX XXXX" value="${SETTINGS.waNumber||''}" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:14px"></div>
+        <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveSettings()">حفظ الإعدادات</button>
+      </div></div>
+      <div class="card"><div class="ch"><h3>صلاحيات ووصول</h3></div><div class="cb">
+        <div class="alert"><div class="ab" style="background:var(--gold-soft);color:var(--gold2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg></div><div><div class="at">بيانات الموظفات (إيميل/جوال)</div><div class="as">الإضافة والتعديل — صلاحية الأدمن فقط</div></div></div>
+        <div class="alert"><div class="ab" style="background:var(--excb);color:var(--exc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M15 8a3 3 0 1 0 0-.1M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></svg></div><div><div class="at">أدوار النظام</div><div class="as">أدمن · مشرف وردية · مساعد مشرف · موظفة</div></div></div>
+        <div class="alert"><div class="ab" style="background:var(--okb);color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="at">إدارة المستخدمين</div><div class="as">من شاشة «المستخدمون والصلاحيات» — إضافة حساب وتحديد الدور</div></div></div>
+      </div></div>
+    </div>`;
+  const bind=(id,key,fn)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS[key]=fn(b.dataset.v);RENDER.settings();});
+  bind('s_dur','dur',Number);bind('s_course','courseDur',Number);bind('s_max','max',Number);bind('s_fl','floaters',Number);
+  bind('s_late','lateGrace',Number);bind('s_abs','absenceAfter',Number);
+  bind('s_rot','autoRotate',v=>v==='1');bind('s_alert','alertShortage',v=>v==='1');
 };
 
 /* ============ مقترحات التطوير ============ */
@@ -925,6 +941,7 @@ async function startApp(){
   try{ await loadDATA(); }catch(e){ document.getElementById('loginMsg').style.color='var(--abs)';document.getElementById('loginMsg').textContent='تعذّر تحميل البيانات: '+(e.message||e); return; }
   try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';}}catch(e){}
   try{await loadVIOL();}catch(e){}
+  try{await loadSettings();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();go('dashboard');

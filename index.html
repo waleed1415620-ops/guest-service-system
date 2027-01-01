@@ -221,9 +221,14 @@ button{font-family:inherit;cursor:pointer}
 .notesarea::placeholder{color:var(--muted)}
 /* Violations */
 .vtable{width:100%;border-collapse:collapse;font-size:13.5px}
-.vtable th{text-align:right;color:var(--muted);font-weight:800;font-size:12px;padding:10px 13px;border-bottom:1px solid var(--line2)}
-.vtable td{padding:12px 13px;border-bottom:1px solid var(--line2)}
-.vtable tr:hover td{background:rgba(255,255,255,.03)}
+.vtable thead th{text-align:right;color:var(--gold2);font-weight:800;font-size:11.5px;letter-spacing:.2px;padding:13px 16px;background:rgba(216,180,90,.06);border-bottom:1.5px solid rgba(216,180,90,.20);white-space:nowrap}
+.vtable tbody td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:middle;color:var(--dim)}
+.vtable tbody tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+.vtable tbody tr:hover td{background:var(--gold-soft)}
+.vtable tbody tr:last-child td{border-bottom:none}
+.vtable thead th:first-child,.vtable tbody td:first-child{padding-inline-start:20px}
+.vtable tbody td:first-child{color:var(--text)}
+.vtable td[dir=ltr]{font-variant-numeric:tabular-nums;letter-spacing:.3px}
 .sev{font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px}
 .sev.low{background:var(--wcb);color:var(--wc)}.sev.mid{background:var(--lateb);color:var(--late)}.sev.high{background:var(--absb);color:var(--abs)}
 /* Schedule */

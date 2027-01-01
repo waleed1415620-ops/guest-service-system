@@ -406,7 +406,7 @@ function getStat(wk,sh,li,si){const k=sk(wk,sh,li,si);if(k in STAT)return STAT[k
 function setStatRaw(wk,sh,li,si,v){STAT[sk(wk,sh,li,si)]=v;}
 function presentLoc(wk,sh,li){const L=field(wk,sh)[li];return L?L.staff.filter((m,si)=>getStat(wk,sh,li,si)==='ok').length:0;}
 function curShift(){const h=new Date().getHours();return h>=6&&h<14?1:h>=14&&h<22?2:3}
-function autoWeek(){const a=new Date(2026,0,4);const w=Math.floor((Date.now()-a)/(7*864e5));return(((w%4)+4)%4)+1;}
+function autoWeek(){const a=new Date(2027,0,1);const w=Math.floor((Date.now()-a)/(7*864e5));return(((w%4)+4)%4)+1;}
 const LW=()=>autoWeek();
 /* --- محرّك المحاكاة --- */
 function dWk(){return SMODE==='scen'?SWK:LW();}
@@ -425,7 +425,9 @@ function shiftInfo(wk,sh){const L=DATA.data[wk][sh];const ld=L.filter(x=>isLead(
   const team=F.reduce((s,x)=>s+x.staff.length,0);return{F,sup,asst,extra,team};}
 
 function pad(n){return String(n).padStart(2,'0')}
-function nowStr(){const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())}
+function nowStr(){const d=new Date();let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap}
+function t12(hm){const a=(''+hm).trim().split(':');let h=+a[0];const m=+a[1];const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(m)+' '+ap}
+function h12(r){const p=(''+r).split('—');return p.length===2?t12(p[0])+' — '+t12(p[1]):r}
 function toast(msg,kind){const t=$('#toast');$('#toastMsg').textContent=msg;t.querySelector('.wa').style.display=kind==='wa'?'grid':'none';t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3000);}
 function openOv(id){$('#'+id).classList.add('show')}function closeOv(id){$('#'+id).classList.remove('show')}
 function setWeek(n){WK=n;RENDER.schedule();}
@@ -486,7 +488,7 @@ RENDER.dashboard=()=>{
     {b:'var(--okb)',c:'var(--ok)',i:'check',t:`المشرف: ${info.sup?info.sup.staff[0].n:'—'}`,s:`المساعد: ${info.asst?info.asst.staff[0].n:'—'} · الفريق ${info.team}`},
   ];
   const ai={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',check:'<path d="M20 6 9 17l-5-5"/>',tri:'<path d="M12 2 2 20h20z"/><path d="M12 9v5"/>'};
-  const hd=scen?`سيناريو — ${DATA.weeks[wk-1]} · ${DATA.shifts[cs-1].name} · يوم ${day}`:`الوضع الآن — ${DATA.shifts[cs-1].name} · ${DATA.shifts[cs-1].hours} · اليوم ${day}`;
+  const hd=scen?`سيناريو — ${DATA.weeks[wk-1]} · ${DATA.shifts[cs-1].name} · يوم ${day}`:`الوضع الآن — ${DATA.shifts[cs-1].name} · ${h12(DATA.shifts[cs-1].hours)} · اليوم ${day}`;
   $('#v-dashboard').innerHTML=`
     <div class="vhead"><div><h2>الرئيسية <span class="demo">${scen?'🧪 محاكاة':'● مباشر'}</span></h2><p>${hd}</p></div>
       <span class="chip ${scen?'c-off':'c-ok'}" style="font-size:12.5px">${scen?'تحقّق من الجدول':nowStr()+' · يُحدّث مباشرة'}</span></div>
@@ -605,7 +607,7 @@ RENDER.shifts=()=>{
   const wk=LW(),cls=['n1','n2','n3'];
   const cards=DATA.shifts.map((s,idx)=>{const info=shiftInfo(wk,s.id);const live=s.id===curShift();
     const extraHtml=info.extra.map(e=>`<div class="lead"><div class="av">${initials(e.staff[0].n)}</div><div><div class="role">${e.loc}</div><div class="nm">${e.staff[0].n}</div></div></div>`).join('');
-    return `<div class="sc ${cls[idx]} ${live?'live':''}"><div class="sch"><div class="t">${s.name}</div><div class="h">${s.hours}</div></div><div class="scb">
+    return `<div class="sc ${cls[idx]} ${live?'live':''}"><div class="sch"><div class="t">${s.name}</div><div class="h">${h12(s.hours)}</div></div><div class="scb">
       <div class="lead"><div class="av">${info.sup?initials(info.sup.staff[0].n):'—'}</div><div><div class="role">مشرف الوردية</div><div class="nm">${info.sup?info.sup.staff[0].n:'—'}</div></div><span class="tag">مسؤول الإغلاق</span></div>
       <div class="lead"><div class="av">${info.asst?initials(info.asst.staff[0].n):'—'}</div><div><div class="role">مساعد المشرف</div><div class="nm">${info.asst?info.asst.staff[0].n:'—'}</div></div><span class="tag">توقيع مساعد</span></div>
       ${extraHtml}

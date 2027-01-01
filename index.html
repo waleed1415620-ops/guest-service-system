@@ -1090,8 +1090,11 @@ async function doLogin(){
 }
 // رمز تحقق عند الدخول — لرقم الأدمن فقط، والموظفون يدخلون مباشرة
 let _otp={code:'',exp:0,phone:'',sending:false,nextResend:0,timer:null};
+function otpLSsave(){try{localStorage.setItem('gs_otp',JSON.stringify({code:_otp.code,exp:_otp.exp,phone:_otp.phone,nextResend:_otp.nextResend}));}catch(e){}}
+function otpLSload(){try{const o=JSON.parse(localStorage.getItem('gs_otp')||'null');if(o&&o.code&&Date.now()<o.exp){_otp.code=o.code;_otp.exp=o.exp;_otp.phone=o.phone;_otp.nextResend=o.nextResend||0;}}catch(e){}}
+function otpLSclear(){try{localStorage.removeItem('gs_otp');}catch(e){}}
 function otpCountdown(){const btn=document.getElementById('otpResend');if(!btn)return;clearInterval(_otp.timer);_otp.timer=setInterval(()=>{const left=Math.ceil((_otp.nextResend-Date.now())/1000);if(left>0){btn.disabled=true;btn.style.opacity='.5';btn.textContent='إعادة الإرسال بعد '+left+' ثانية';}else{clearInterval(_otp.timer);btn.disabled=false;btn.style.opacity='1';btn.textContent='إعادة إرسال الرمز';}},250);}
-async function doSendOtp(phone){if(_otp.sending)return;const code=(''+Math.floor(100000+Math.random()*900000));_otp={code,exp:Date.now()+5*60000,phone,sending:true,nextResend:Date.now()+60000,timer:_otp.timer};const m=$('#otpMsg');if(m){m.textContent='نرسل لك رمز التحقق على واتساب رقمك...';m.style.color='var(--muted)';}otpCountdown();const s=await sendOtpWA(phone,code);_otp.sending=false;const sk=$('#otpSkip');if(m){if(s.ok){m.innerHTML='أرسلنا رمزًا من 6 أرقام على واتساب رقمك <b dir="ltr">'+phone+'</b> — أدخله للمتابعة. صالح 5 دقائق.';m.style.color='var(--gold2)';}else{m.textContent='تعذّر إرسال الرمز ('+s.err+'). تقدر تكمل الدخول بدون رمز.';m.style.color='var(--abs)';if(sk)sk.style.display='block';}}}
+async function doSendOtp(phone){if(_otp.sending)return;if(Date.now()<_otp.nextResend&&_otp.phone===phone){otpCountdown();return;}const code=(''+Math.floor(100000+Math.random()*900000));_otp={code,exp:Date.now()+5*60000,phone,sending:true,nextResend:Date.now()+60000,timer:_otp.timer};otpLSsave();const m=$('#otpMsg');if(m){m.textContent='نرسل لك رمز التحقق على واتساب رقمك...';m.style.color='var(--muted)';}otpCountdown();const s=await sendOtpWA(phone,code);_otp.sending=false;const sk=$('#otpSkip');if(m){if(s.ok){m.innerHTML='أرسلنا رمزًا من 6 أرقام على واتساب رقمك <b dir="ltr">'+phone+'</b> — أدخله للمتابعة. صالح 5 دقائق.';m.style.color='var(--gold2)';}else{m.textContent='تعذّر إرسال الرمز ('+s.err+'). تقدر تكمل الدخول بدون رمز.';m.style.color='var(--abs)';if(sk)sk.style.display='block';}}}
 async function afterLogin(email){
   try{
     try{await loadSettings();}catch(e){}
@@ -1116,8 +1119,9 @@ async function startLoginOtp(phone){
   const el=$('#otpCode'); if(el)el.value='';
   const sk=$('#otpSkip'); if(sk)sk.style.display='none';
   openOv('ovOtp'); if(el)setTimeout(()=>el.focus(),120);
-  // إعادة استخدام الرمز الساري إذا أُرسل قريباً — لا نرسل رمزاً جديداً كل مرة
-  if(_otp.code && _otp.phone===phone && Date.now()<_otp.exp && Date.now()<_otp.nextResend){
+  // استرجاع رمز سبق إرساله (يبقى حتى بعد إعادة التحميل) — يمنع إرسال رمز جديد كل مرة ويسدّ باب العبث
+  otpLSload();
+  if(_otp.code && _otp.phone===phone && Date.now()<_otp.exp){
     const m=$('#otpMsg'); if(m){m.innerHTML='أدخل الرمز المُرسَل على واتساب رقمك <b dir="ltr">'+phone+'</b>. إن لم يصل، انتظر العدّاد ثم أعد الإرسال.';m.style.color='var(--gold2)';}
     otpCountdown(); return;
   }
@@ -1127,14 +1131,14 @@ function verifyOtp(){
   const v=(($('#otpCode')||{}).value||'').replace(/\D/g,''); const m=$('#otpMsg');
   if(!_otp.code){if(m){m.textContent='اطلب رمزًا جديدًا';m.style.color='var(--abs)';}return;}
   if(Date.now()>_otp.exp){if(m){m.textContent='انتهت صلاحية الرمز — اضغط إعادة إرسال';m.style.color='var(--abs)';}return;}
-  if(v===_otp.code){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
+  if(v===_otp.code){otpLSclear();_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
   else if(m){m.textContent='الرمز غير صحيح — حاول مرة أخرى';m.style.color='var(--abs)';}
 }
 async function resendOtp(){
   if(Date.now()<_otp.nextResend)return; // لسه في فترة الانتظار
   await doSendOtp(_otp.phone||normPhone(SETTINGS.adminPhone||''));
 }
-function otpSkip(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
+function otpSkip(){otpLSclear();_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
 async function otpCancel(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');try{await sb.auth.signOut();}catch(e){}location.reload();}
 async function doLogout(){await sb.auth.signOut();location.reload();}
 async function changePass(){const a=(($('#npass1')||{}).value||''),b=(($('#npass2')||{}).value||'');if(a.length<8){toast('كلمة المرور 8 أحرف على الأقل','abs');return;}if(a!==b){toast('كلمتا المرور غير متطابقتين','abs');return;}const r=await sb.auth.updateUser({password:a});if(r.error){toast('تعذّر التغيير: '+r.error.message,'abs');return;}$('#npass1').value='';$('#npass2').value='';toast('تم تغيير كلمة المرور ✓','ok');}

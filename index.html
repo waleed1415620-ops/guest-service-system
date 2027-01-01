@@ -399,6 +399,22 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovEval">
+  <div class="modal">
+    <div class="mh"><h3 id="evalTitle">تقييم</h3><button class="iconbtn" onclick="closeOv('ovEval')">✕</button></div>
+    <div class="mb">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span style="font-size:12px;color:var(--muted)">أشّر على المعايير المتحققة</span><span style="font-weight:900;color:var(--gold2)" id="evalScore">5/5</span></div>
+      <div id="evalBody"></div>
+      <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveEval()">حفظ التقييم</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="ovEmp">
+  <div class="modal" style="max-width:520px">
+    <div class="mh"><h3 id="empCardTitle">الموظفة</h3><button class="iconbtn" onclick="closeOv('ovEmp')">✕</button></div>
+    <div class="mb"><div id="empCardBody"></div></div>
+  </div>
+</div>
 <div class="ov" id="ovClose">
   <div class="modal">
     <div class="mh"><h3>إغلاق المخالفة</h3><button class="iconbtn" onclick="closeOv('ovClose')">✕</button></div>
@@ -419,6 +435,7 @@ button{font-family:inherit;cursor:pointer}
 /* ============ REAL DATA من الكشف ============ */
 let DATA=null, WK=1, SCHSH=1, OPENLI=0, CURRENT_ROLE='employee';
 let CURRENT_SHIFT=null; let ROUND=null; let VISITS=[]; let RV_FILTER='all'; let RV_PRESENT=true; let RV_ISSUES=false;
+let EVALS=[]; let EVAL_EMP=''; let EVAL_C={}; let CUR_EMP=''; const EVAL_CRIT=[['present','متواجدة في الموقع'],['uniform','ملتزمة بالزي والمظهر'],['perf','ملتزمة بأداء العمل'],['guest','حسن التعامل مع الضيوف'],['disc','الانضباط والالتزام بالوقت']];
 let EMP=[], EMPSH=0, EMPQ='', ATT={};
 let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
@@ -459,6 +476,7 @@ function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'},p=>{if(p.new&&p.new.data){SETTINGS=Object.assign(SETTINGS,p.new.data);try{RENDER.settings();}catch(e){}try{RENDER.dashboard();}catch(e){}}})
   .on('postgres_changes',{event:'*',schema:'public',table:'rounds'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'evaluations'},()=>{loadEvals().then(()=>{try{if($('#empBody'))fillEmp();}catch(e){}try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'round_visits'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .subscribe();}catch(e){}}
 function presentLoc(wk,sh,li){const L=field(wk,sh)[li];return L?L.staff.filter((m,si)=>getStat(wk,sh,li,si)==='ok').length:0;}
@@ -494,7 +512,6 @@ const NAVS=[
   {id:'dashboard',t:'الرئيسية',i:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'},
   {id:'schedule',t:'الجدول',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'},
   {id:'employees',t:'ملف الموظفين',i:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="2"/><path d="M8 19a2 2 0 0 1 4 0"/>'},
-  {id:'evaluation',t:'التقييم',i:'<path d="M12 2l2.6 6.2 6.4.5-4.9 4.2 1.5 6.1L12 15.9 6.4 19.2l1.5-6.1L3 8.7l6.4-.5z"/>'},
   {id:'requests',t:'الطلبات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
@@ -582,7 +599,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
   let items=L.staff.map((m,si)=>({m,si}));
   if(L.pool)items.sort((a,b)=>(a.m.rest===dDay())-(b.m.rest===dDay())||covOf(a.m.n)-covOf(b.m.n)||a.si-b.si);
   const staff=items.map(({m,si})=>{const st=dStat(wk,cs,OPENLI,si);const[txt,cls]=STATMAP[st];
-    const btns=(scen||L.pool)?'':`<div class="qa" style="width:100%;margin-right:0;margin-top:4px">${Object.entries(STATMAP).filter(([k])=>k!=='off').map(([k,v])=>`<button class="${st===k?'on':''}" onclick="setStat(${OPENLI},${si},'${k}')">${v[0]}</button>`).join('')}</div><div class="qa" style="width:100%;margin-right:0;margin-top:6px"><button onclick="violateEmp('${m.n}')" style="border-color:rgba(216,107,107,.45);color:var(--abs)">⚠ مخالفة</button><button onclick="openMove(${OPENLI},${si})" style="border-color:rgba(127,156,176,.45);color:var(--wc)">⇄ نقل إلى موقع آخر</button></div>`;
+    const btns=(scen||L.pool)?'':`<div class="qa" style="width:100%;margin-right:0;margin-top:4px">${Object.entries(STATMAP).filter(([k])=>k!=='off').map(([k,v])=>`<button class="${st===k?'on':''}" onclick="setStat(${OPENLI},${si},'${k}')">${v[0]}</button>`).join('')}</div><div class="qa" style="width:100%;margin-right:0;margin-top:6px"><button onclick="violateEmp('${m.n}')" style="border-color:rgba(216,107,107,.45);color:var(--abs)">⚠ مخالفة</button>${ROUND?`<button onclick="openEval('${m.n}')" style="border-color:rgba(202,168,94,.5);color:var(--gold2)">⭐ تقييم</button>`:``}<button onclick="openMove(${OPENLI},${si})" style="border-color:rgba(127,156,176,.45);color:var(--wc)">⇄ نقل إلى موقع آخر</button></div>`;
     const offToday=m.rest===dDay();
     const fair=L.pool&&!offToday&&covOf(m.n)===minCov;
     const covChip=L.pool?`<span class="chip ${fair?'c-ok':'c-off'}" style="font-size:11px">غطّت اليوم: ${covOf(m.n)}${fair?' · الأعدل ✓':''}</span>`:'';
@@ -780,6 +797,18 @@ async function startRound(){const me=document.querySelector('#btnProfile .n')?.t
 async function endRound(){if(!ROUND)return;const r=await sb.from('rounds').update({status:'done',ended_at:new Date().toISOString()}).eq('id',ROUND.id);if(r.error){toast('تعذّر الإنهاء: '+r.error.message,'abs');return;}ROUND=null;VISITS=[];RENDER.dashboard();toast('أُنهيت الجولة','ok');}
 async function recordVisit(loc,present,issues,note){if(!ROUND)return;const r=await sb.from('round_visits').insert({round_id:ROUND.id,location_name:loc,visited_at:new Date().toISOString(),emp_present:present,issues:issues,note:note||null}).select().single();if(r.error){toast('تعذّر تسجيل الزيارة: '+r.error.message,'abs');return;}VISITS.push(r.data);RENDER.dashboard();if($('#ovLoc').classList.contains('show'))renderLocModal();toast('سُجّلت زيارة '+loc+' ✓','ok');}
 function submitVisit(loc){const note=RV_ISSUES?(document.getElementById('rvNote')?.value||''):'';recordVisit(loc,RV_PRESENT,RV_ISSUES,note);RV_PRESENT=true;RV_ISSUES=false;}
+async function loadEvals(){try{const r=await sb.from('evaluations').select('*').order('created_at',{ascending:false});EVALS=r.data||[];}catch(e){EVALS=[];}}
+function empEvalScore(n){const es=EVALS.filter(e=>e.emp_name===n);if(!es.length)return null;return es.reduce((a,e)=>a+(+e.score||0),0)/es.length;}
+function openEval(n){EVAL_EMP=n;EVAL_C={present:true,uniform:true,perf:true,guest:true,disc:true};renderEval();openOv('ovEval');}
+function renderEval(){$('#evalTitle').textContent='تقييم — '+EVAL_EMP;$('#evalBody').innerHTML=EVAL_CRIT.map(([k,t])=>`<div onclick="EVAL_C['${k}']=!EVAL_C['${k}'];renderEval()" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border:1px solid var(--line2);border-radius:12px;margin-bottom:9px;cursor:pointer;background:${EVAL_C[k]?'rgba(202,168,94,.1)':'rgba(255,255,255,.02)'}"><span style="font-weight:700;font-size:13.5px">${t}</span><span style="width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:900;${EVAL_C[k]?'background:var(--ok);color:#20180a':'background:rgba(255,255,255,.06);color:var(--muted)'}">${EVAL_C[k]?'✓':'✗'}</span></div>`).join('');const c=EVAL_CRIT.filter(([k])=>EVAL_C[k]).length;$('#evalScore').textContent=(Math.round(c/EVAL_CRIT.length*50)/10)+'/5';}
+async function saveEval(){const checked=EVAL_CRIT.filter(([k])=>EVAL_C[k]).length;const score=Math.round(checked/EVAL_CRIT.length*50)/10;const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const r=await sb.from('evaluations').insert({round_id:ROUND?ROUND.id:null,emp_name:EVAL_EMP,by:me,c_present:!!EVAL_C.present,c_uniform:!!EVAL_C.uniform,c_perf:!!EVAL_C.perf,c_guest:!!EVAL_C.guest,c_disc:!!EVAL_C.disc,score}).select().single();if(r.error){toast('تعذّر حفظ التقييم: '+r.error.message,'abs');return;}EVALS.unshift(r.data);closeOv('ovEval');try{if($('#empBody'))fillEmp();}catch(e){}try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}toast('تم تقييم '+EVAL_EMP+' · '+score+'/5','ok');}
+function openEmpCard(n){CUR_EMP=n;const e=EMP.find(x=>x.name===n)||{name:n};$('#empCardTitle').textContent=n;const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};const vs=empViols(n);const es=EVALS.filter(x=>x.emp_name===n);const avg=empEvalScore(n);
+ const info=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${[['الشركة',e.company],['الجوال',e.phone],['يوم الراحة',e.rest_day],['الوردية',e.shift?('الوردية '+e.shift):'']].map(([l,v])=>`<div style="background:var(--raise);border:1px solid var(--line2);border-radius:11px;padding:8px 12px;font-size:12px"><span style="color:var(--muted)">${l}:</span> <b>${v||'—'}</b></div>`).join('')}</div>`;
+ const ratings=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div style="flex:1;min-width:150px;background:var(--raise);border:1px solid var(--line2);border-radius:13px;padding:13px"><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">التقييم العام (من المخالفات)</div><div style="font-size:16px;letter-spacing:1px" dir="ltr">${starBar(empRating(n))} <span style="font-size:12px;color:var(--muted)">${empRating(n)}/5</span></div></div><div style="flex:1;min-width:150px;background:var(--raise);border:1px solid var(--line2);border-radius:13px;padding:13px"><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">تقييم الجولة (${es.length})</div><div style="font-size:16px;letter-spacing:1px" dir="ltr">${avg!=null?starBar(Math.round(avg))+' <span style="font-size:12px;color:var(--muted)">'+avg.toFixed(1)+'/5</span>':'<span style="font-size:12px;color:var(--muted)">لا يوجد</span>'}</div></div></div>`;
+ const actions=`<div class="qa" style="width:100%;margin-bottom:6px"><button onclick="openEval('${n}')" style="border-color:rgba(202,168,94,.5);color:var(--gold2)">⭐ تقييم جديد</button><button onclick="violateEmp('${n}')" style="border-color:rgba(216,107,107,.45);color:var(--abs)">⚠ مخالفة</button></div>`;
+ const violBlock=`<div style="font-weight:800;margin:14px 0 9px">المخالفات ${vs.length?'('+vs.length+')':''}</div>`+(vs.length?vs.map(v=>`<div style="border:1px solid var(--line2);border-radius:11px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${v.type}</b><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">${v.note||''} · <span class="chip ${v.status==='closed'?'c-off':'c-brk'}" style="font-size:10px">${v.status==='closed'?'مغلقة':'مفتوحة'}</span>${v.action&&v.action!=='—'?' · الإجراء: '+v.action:''}</div></div>`).join(''):'<div style="color:var(--ok);font-size:12.5px;margin-bottom:8px">بدون مخالفات ✓</div>');
+ const evalBlock=`<div style="font-weight:800;margin:14px 0 9px">تقييمات الجولة ${es.length?'('+es.length+')':''}</div>`+(es.length?es.slice(0,8).map(x=>{const met=EVAL_CRIT.filter(([k])=>x['c_'+k]).map(([k,t])=>t);return `<div style="border:1px solid var(--line2);border-radius:11px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:12px;color:var(--muted)">${fmtAt(x.created_at)}</span><b style="color:var(--gold2)">${(+x.score).toFixed(1)}/5</b></div><div style="font-size:11.5px;color:var(--dim);margin-top:4px">${met.join(' · ')||'—'}</div></div>`;}).join(''):'<div style="color:var(--muted);font-size:12.5px">لا توجد تقييمات بعد</div>');
+ $('#empCardBody').innerHTML=info+ratings+actions+'<hr style="border:none;border-top:1px solid var(--line2);margin:8px 0 2px">'+violBlock+evalBlock;openOv('ovEmp');}
 RENDER.violations=()=>{
   const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};
   const types=[{k:'all',t:'الكل'},{k:'تأخّر',t:'تأخير'},{k:'انسحاب',t:'انسحاب'},{k:'بريك',t:'تجاوز بريك'},{k:'شكوى',t:'شكاوى'},{k:'الزي',t:'الزي/المظهر'},{k:'التعليمات',t:'عدم الالتزام'}];
@@ -870,6 +899,8 @@ $('#ovViol').onclick=e=>{if(e.target.id==='ovViol')closeOv('ovViol')};
 $('#ovMove').onclick=e=>{if(e.target.id==='ovMove')closeOv('ovMove')};
 $('#ovEmpViol').onclick=e=>{if(e.target.id==='ovEmpViol')closeOv('ovEmpViol')};
 $('#ovClose').onclick=e=>{if(e.target.id==='ovClose')closeOv('ovClose')};
+$('#ovEval').onclick=e=>{if(e.target.id==='ovEval')closeOv('ovEval')};
+$('#ovEmp').onclick=e=>{if(e.target.id==='ovEmp')closeOv('ovEmp')};
 $('#ovLoc').onclick=e=>{if(e.target.id==='ovLoc')closeOv('ovLoc')};
 $$('#vSev button').forEach(b=>b.onclick=()=>{$$('#vSev button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
 
@@ -937,12 +968,12 @@ function drawEmpShell(){const sh=empShifts();
       <label class="btn" style="background:rgba(127,156,176,.12);border:1px solid rgba(127,156,176,.35);color:var(--wc);cursor:pointer;display:inline-flex;align-items:center">⬆ رفع كشف الحضور<input type="file" accept=".csv,.txt" style="display:none" onchange="importAttendance(this.files[0]);this.value=''"></label>
     </div>
     <div style="margin-bottom:14px"><div class="seg">${sh.map(s=>`<button class="${EMPSH===s.id?'on':''}" onclick="EMPSH=${s.id};drawEmpShell()">${s.name}</button>`).join('')}</div></div>
-    <div class="card"><div class="ch"><h3>القائمة <span id="empCount" style="color:var(--muted);font-weight:600;font-size:13px"></span></h3>${Object.keys(ATT).length?`<button class="chlink" onclick="ATT={};drawEmpShell()">مسح كشف الحضور</button>`:''}</div><div class="cb" style="padding:4px"><table class="vtable"><thead><tr><th>الاسم</th><th>الشركة</th><th>الجوال</th><th>الراحة</th><th>الوردية</th><th>الحضور</th></tr></thead><tbody id="empBody"></tbody></table></div></div>`;
+    <div class="card"><div class="ch"><h3>القائمة <span id="empCount" style="color:var(--muted);font-weight:600;font-size:13px"></span></h3>${Object.keys(ATT).length?`<button class="chlink" onclick="ATT={};drawEmpShell()">مسح كشف الحضور</button>`:''}</div><div class="cb" style="padding:4px"><table class="vtable"><thead><tr><th>الاسم</th><th>الشركة</th><th>الجوال</th><th>الراحة</th><th>الوردية</th><th>التقييم</th><th>الحضور</th></tr></thead><tbody id="empBody"></tbody></table></div></div>`;
   fillEmp();
 }
 function fillEmp(){const el=$('#empBody');if(!el)return;const q=(EMPQ||'').trim();const list=EMP.filter(e=>(EMPSH===0||e.shift===EMPSH)&&(!q||(e.name||'').includes(q)));const cc=$('#empCount');if(cc)cc.textContent='· '+list.length+' موظف/ة';
   el.innerHTML=list.map(e=>{const at=ATT[(e.name||'').trim()];const atChip=at?`<span class="chip ${/غياب/.test(at.st)?'c-abs':/تأخير|متأخر/.test(at.st)?'c-late':'c-ok'}">${at.st}${at.in?' · '+at.in:''}${at.out?' - '+at.out:''}</span>`:'<span style="color:var(--muted);font-size:11px">—</span>';
-    return `<tr><td style="font-weight:800">${e.name}</td><td>${e.company||'—'}</td><td dir="ltr" style="text-align:right">${e.phone||'—'}</td><td>${e.rest_day||'—'}</td><td>الوردية ${e.shift}</td><td>${atChip}</td></tr>`;}).join('')||'<tr><td colspan="6" style="color:var(--muted)">لا نتائج</td></tr>';
+    return `<tr onclick="openEmpCard('${e.name}')" style="cursor:pointer"><td style="font-weight:800">${e.name}</td><td>${e.company||'—'}</td><td dir="ltr" style="text-align:right">${e.phone||'—'}</td><td>${e.rest_day||'—'}</td><td>الوردية ${e.shift}</td><td dir="ltr" style="font-size:13px">${starBar(empRating(e.name))} <span style="color:var(--muted);font-size:11px">${empRating(e.name)}/5</span></td><td>${atChip}</td></tr>`;}).join('')||'<tr><td colspan="7" style="color:var(--muted)">لا نتائج</td></tr>';
 }
 function csvCell(c){return `"${(''+(c==null?'':c)).replace(/"/g,'""')}"`;}
 function exportEmployees(){const list=EMP.filter(e=>EMPSH===0||e.shift===EMPSH);const head=['الاسم','الشركة','الجوال','يوم الراحة','الوردية','الحضور'];const lines=[head.map(csvCell).join(',')];list.forEach(e=>{const at=ATT[(e.name||'').trim()];lines.push([e.name,e.company||'',e.phone||'',e.rest_day||'','الوردية '+e.shift,at?at.st:''].map(csvCell).join(','));});const csv='\ufeff'+lines.join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='كشف_الموظفين.csv';document.body.appendChild(a);a.click();a.remove();toast('تم تنزيل الكشف','ok');}
@@ -984,7 +1015,7 @@ async function startApp(){
   try{await loadSettings();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
-  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();try{await loadRound();}catch(e){}LIVE_ON=true;go('dashboard');startRealtime();
+  WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();try{await loadRound();}catch(e){}try{await loadEvals();}catch(e){}LIVE_ON=true;go('dashboard');startRealtime();
   const bp=document.getElementById('btnProfile'); if(bp) bp.onclick=()=>{ if(confirm('تسجيل الخروج من النظام؟')) doLogout(); };
 }
 (async()=>{ let sess=null; try{ const {data}=await sb.auth.getSession(); sess=data&&data.session; }catch(e){}

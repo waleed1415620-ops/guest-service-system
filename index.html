@@ -1152,7 +1152,7 @@ async function loadDATA(){
       const grp={};
       asg.filter(a=>a.week===wk&&a.shift===sh).forEach(a=>{(grp[a.location_name]=grp[a.location_name]||[]).push(byId[a.employee_id]);});
       const list=[];
-      ord[sh].forEach(nm=>{if(grp[nm]&&grp[nm].length){list.push({loc:nm,req:req[sh+'|'+nm]||grp[nm].length,staff:grp[nm].map(e=>({n:e.name,co:e.company,ph:e.phone,rest:e.rest_day}))});}});
+      ord[sh].forEach(nm=>{const st=grp[nm]||[];const rq=req[sh+'|'+nm];if(st.length||rq===0){list.push({loc:nm,req:(rq!=null?rq:st.length),staff:st.map(e=>({n:e.name,co:e.company,ph:e.phone,rest:e.rest_day}))});}});
       D[String(wk)][String(sh)]=list;
     }
   }

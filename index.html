@@ -388,6 +388,17 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovClose">
+  <div class="modal">
+    <div class="mh"><h3>إغلاق المخالفة</h3><button class="iconbtn" onclick="closeOv('ovClose')">✕</button></div>
+    <div class="mb">
+      <div class="fld"><label>المخالفة</label><div id="clEmp" style="font-weight:700"></div></div>
+      <div class="fld"><label>الإجراء المتخذ</label><textarea id="clAction" rows="3" placeholder="اكتب الإجراء المتخذ بحق الموظفة (إنذار، خصم، تنبيه شفهي…)"></textarea></div>
+      <button class="btn ok" style="width:100%" onclick="doClose()">تأكيد الإغلاق</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="ovLoc"><div class="modal" style="width:min(580px,100%)"><div class="mh"><h3 id="ovLocTitle">الموقع</h3><button class="iconbtn" onclick="closeOv('ovLoc')">✕</button></div><div class="mb" id="ovLocBody" style="max-height:72vh;overflow-y:auto"></div></div></div>
 
 <div class="toast" id="toast"><span class="wa"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.2 14.8l-.3-.2-2.8.8.8-2.7-.2-.3A8 8 0 0 1 12 4z"/></svg></span><span id="toastMsg"></span></div>
@@ -401,6 +412,7 @@ let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
 const STAT={};
 let REQS=[], VIOL=[];
+let VFType='all', VFFrom='', VFTo='';
 let SETTINGS={dur:30,max:4,floaters:2};
 let CHK=[false,false,false,false,false,false];let SIGN=[false,false];
 
@@ -553,7 +565,7 @@ function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();s
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
-function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>{const hasNote=v.note&&v.note!=='—';return `<div style="border:1px solid var(--line2);border-radius:13px;padding:13px;margin-bottom:10px;background:linear-gradient(160deg,var(--raise),var(--panel))"><div style="display:flex;align-items:center;gap:10px;margin-bottom:9px"><div style="flex:1"><div style="font-weight:800">${v.type}</div><div style="font-size:11.5px;color:var(--muted)">${v.at||''}</div></div><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;line-height:1.7"><b style="color:var(--gold2)">ملاحظة المشرف:</b> <span style="color:${hasNote?'var(--text)':'var(--muted)'}">${hasNote?v.note:'لا توجد ملاحظة'}</span></div></div>`;}).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
+function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>{const hasNote=v.note&&v.note!=='—';const closed=v.status==='closed';const hasAct=v.action&&v.action!=='—';return `<div style="border:1px solid var(--line2);border-radius:13px;padding:13px;margin-bottom:10px;background:linear-gradient(160deg,var(--raise),var(--panel))"><div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><div style="font-weight:800">${v.type}</div><div style="font-size:11.5px;color:var(--muted)">${v.at||''}</div></div><span class="chip ${closed?'c-off':'c-brk'}" style="font-size:10.5px">${closed?'مغلقة':'مفتوحة'}</span><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;line-height:1.7;margin-bottom:${(closed||hasAct)?'8px':'0'}"><b style="color:var(--gold2)">ملاحظة المشرف:</b> <span style="color:${hasNote?'var(--text)':'var(--muted)'}">${hasNote?v.note:'لا توجد ملاحظة'}</span></div>${(closed||hasAct)?`<div style="font-size:12.5px;background:rgba(73,217,138,.06);border:1px solid rgba(73,217,138,.25);border-radius:9px;padding:9px 11px;line-height:1.7"><b style="color:var(--ok)">الإجراء المتخذ:</b> <span style="color:var(--dim)">${hasAct?v.action:'—'}</span></div>`:''}</div>`;}).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
 function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' selected':''}>${x}</option>`).join('');$('#vEmp').value=n;closeOv('ovLoc');openOv('ovViol');}
 let MOVESRC=null;
 function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
@@ -722,14 +734,31 @@ RENDER.report=()=>{
 /* ============ المخالفات ============ */
 function allNames(){const s=new Set();DATA.shifts.forEach(sh=>field(LW(),sh.id).forEach(L=>L.staff.forEach(m=>s.add(m.n))));return[...s];}
 RENDER.violations=()=>{
-  const rows=VIOL.map(v=>{const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'}[v.sev];
-    return `<tr><td><b>${v.emp}</b></td><td>${v.loc||'—'}</td><td>${v.type}</td><td><span class="sev ${v.sev}">${sl}</span></td><td style="color:var(--muted)">${v.note}</td><td style="color:var(--muted);font-variant-numeric:tabular-nums">${v.at}</td></tr>`;}).join('');
-  $('#v-violations').innerHTML=`<div class="vhead"><div><h2>المخالفات والشكاوى <span class="demo">بيانات الكشف</span></h2><p>سجل موثّق لكل موظفة — تأخير، انسحاب، تجاوز بريك، شكاوى الضيوف</p></div>
-    <button class="btn ok" onclick="openViol()">+ تسجيل مخالفة</button></div>
-    <div class="card"><div class="cb" style="padding:4px"><table class="vtable"><thead><tr><th>الموظفة</th><th>الموقع</th><th>النوع</th><th>الدرجة</th><th>الملاحظة</th><th>التاريخ</th></tr></thead><tbody>${rows||'<tr><td colspan=6 style="color:var(--muted);padding:16px">لا توجد مخالفات مسجّلة بعد.</td></tr>'}</tbody></table></div></div>`;
+  const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};
+  const types=[{k:'all',t:'الكل'},{k:'تأخّر',t:'تأخير'},{k:'انسحاب',t:'انسحاب'},{k:'بريك',t:'تجاوز بريك'},{k:'شكوى',t:'شكاوى'},{k:'الزي',t:'الزي/المظهر'},{k:'التعليمات',t:'عدم الالتزام'}];
+  const inRange=(v)=>{if(!VFFrom&&!VFTo)return true;if(!v.ts)return true;const day=new Date(v.ts).toISOString().slice(0,10);if(VFFrom&&day<VFFrom)return false;if(VFTo&&day>VFTo)return false;return true;};
+  const filtered=VIOL.filter(v=>(VFType==='all'||(v.type||'').includes(VFType))&&inRange(v));
+  const byEmp={};filtered.forEach(v=>{const o=byEmp[v.emp]=byEmp[v.emp]||{n:v.emp,total:0,late:0,wd:0,brk:0,comp:0,other:0};o.total++;const ty=v.type||'';if(ty.includes('تأخّر'))o.late++;else if(ty.includes('انسحاب'))o.wd++;else if(ty.includes('بريك'))o.brk++;else if(ty.includes('شكوى'))o.comp++;else o.other++;});
+  const top=Object.values(byEmp).sort((a,b)=>b.total-a.total).slice(0,6);
+  const topCards=top.length?top.map((o,idx)=>{const parts=[];if(o.late)parts.push('تأخير '+o.late);if(o.wd)parts.push('انسحاب '+o.wd);if(o.brk)parts.push('بريك '+o.brk);if(o.comp)parts.push('شكاوى '+o.comp);if(o.other)parts.push('أخرى '+o.other);return `<div class="idea" style="padding:13px;margin:0"><div class="ic" style="background:${idx===0?'var(--absb)':'var(--gold-soft)'};color:${idx===0?'var(--abs)':'var(--gold2)'};font-weight:900;font-size:16px">${o.total}</div><div style="flex:1;min-width:0"><h4 style="margin:0 0 3px">${o.n}</h4><p style="margin:0">${parts.join(' · ')}</p></div><button onclick="showEmpViol('${o.n}')" class="chlink" style="align-self:center">عرض</button></div>`;}).join(''):'<div style="color:var(--muted);font-size:13px;padding:8px">لا مخالفات ضمن الفلتر الحالي ✓</div>';
+  const rows=filtered.map(v=>{const closed=v.status==='closed';return `<tr><td><b>${v.emp}</b></td><td>${v.type}</td><td><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></td><td style="color:var(--muted)">${v.note}</td><td><span class="chip ${closed?'c-off':'c-brk'}">${closed?'مغلقة':'مفتوحة'}</span></td><td style="color:var(--muted)">${v.action||'—'}</td><td style="color:var(--muted);font-variant-numeric:tabular-nums">${v.at}</td><td>${closed?`<button class="btn no" style="padding:6px 11px" onclick="reopenViol('${v.id}')">إعادة فتح</button>`:`<button class="btn ok" style="padding:6px 11px" onclick="openClose('${v.id}')">إغلاق</button>`}</td></tr>`;}).join('');
+  $('#v-violations').innerHTML=`<div class="vhead"><div><h2>المخالفات والشكاوى</h2><p>فلترة بالتاريخ والنوع، وترتيب الأكثر مخالفةً، مع الإغلاق وكتابة الإجراء المتخذ</p></div><button class="btn ok" onclick="openViol()">+ تسجيل مخالفة</button></div>
+    <div class="capbar" style="flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px">
+      <div style="display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)">من <input type="date" value="${VFFrom}" onchange="VFFrom=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"> إلى <input type="date" value="${VFTo}" onchange="VFTo=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"></div>
+      ${(VFFrom||VFTo)?`<button class="chlink" onclick="VFFrom='';VFTo='';RENDER.violations()">مسح التاريخ</button>`:''}
+      <div class="seg" style="margin-right:auto;flex-wrap:wrap">${types.map(t=>`<button class="${VFType===t.k?'on':''}" onclick="VFType='${t.k}';RENDER.violations()">${t.t}</button>`).join('')}</div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><div class="ch"><h3>الأكثر مخالفةً <span style="color:var(--muted);font-weight:600;font-size:12px">· ${filtered.length} مخالفة ضمن الفلتر</span></h3></div><div class="cb"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:11px">${topCards}</div></div></div>
+    <div class="card"><div class="ch"><h3>التفاصيل</h3></div><div class="cb" style="padding:4px;overflow-x:auto"><table class="vtable"><thead><tr><th>الموظفة</th><th>النوع</th><th>الدرجة</th><th>الملاحظة</th><th>الحالة</th><th>الإجراء المتخذ</th><th>التاريخ</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan=8 style="color:var(--muted);padding:16px">لا توجد مخالفات مسجّلة بعد.</td></tr>'}</tbody></table></div></div>`;
 };
+function fmtAt(ts){if(!ts)return '';const d=new Date(ts);const sameDay=d.toDateString()===new Date().toDateString();let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;const t=h+':'+pad(d.getMinutes())+' '+ap;return sameDay?('اليوم '+t):(d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+t);}
+async function loadVIOL(){try{const r=await sb.from('violations').select('*').order('created_at',{ascending:false});VIOL=(r.data||[]).map(x=>({id:x.id,emp:x.emp_name,loc:'',type:x.type,sev:x.severity||'low',note:x.note||'—',at:fmtAt(x.created_at),ts:x.created_at,status:x.status||'open',action:x.action||''}));}catch(e){}}
 function openViol(){$('#vEmp').innerHTML=allNames().map(n=>`<option>${n}</option>`).join('');openOv('ovViol');}
-function addViol(){const sev=$('#vSev .on').dataset.s;VIOL.unshift({emp:$('#vEmp').value,loc:'',type:$('#vType').value,sev,note:$('#vNote').value||'—',at:'اليوم '+nowStr()});$('#vNote').value='';closeOv('ovViol');RENDER.violations();toast('تم تسجيل المخالفة','ok');}
+async function addViol(){const sev=$('#vSev .on').dataset.s;const emp=$('#vEmp').value;const type=$('#vType').value;const note=$('#vNote').value||'—';const r=await sb.from('violations').insert({emp_name:emp,type,note,severity:sev,status:'open'}).select().single();if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}VIOL.unshift({id:r.data.id,emp,loc:'',type,sev,note,at:fmtAt(r.data.created_at),ts:r.data.created_at,status:'open',action:''});$('#vNote').value='';closeOv('ovViol');RENDER.violations();toast('تم تسجيل المخالفة وحفظها','ok');}
+let CLOSEID=null;
+function openClose(id){CLOSEID=id;const v=VIOL.find(x=>(''+x.id)===(''+id));if(!v)return;$('#clEmp').textContent=v.emp+' · '+v.type;$('#clAction').value=v.action&&v.action!=='—'?v.action:'';openOv('ovClose');}
+async function doClose(){const v=VIOL.find(x=>(''+x.id)===(''+CLOSEID));if(!v)return;const action=$('#clAction').value.trim()||'—';const r=await sb.from('violations').update({status:'closed',action,closed_at:new Date().toISOString()}).eq('id',v.id);if(r.error){toast('تعذّر الإغلاق: '+r.error.message,'abs');return;}v.status='closed';v.action=action;closeOv('ovClose');RENDER.violations();toast('تم إغلاق المخالفة','ok');}
+async function reopenViol(id){const v=VIOL.find(x=>(''+x.id)===(''+id));if(!v)return;const r=await sb.from('violations').update({status:'open'}).eq('id',v.id);if(r.error){toast('تعذّر: '+r.error.message,'abs');return;}v.status='open';RENDER.violations();toast('تم إعادة فتح المخالفة','ok');}
 
 /* ============ الإعدادات ============ */
 RENDER.settings=()=>{
@@ -777,6 +806,7 @@ $('#ovProfile').onclick=e=>{if(e.target.id==='ovProfile')closeOv('ovProfile')};
 $('#ovViol').onclick=e=>{if(e.target.id==='ovViol')closeOv('ovViol')};
 $('#ovMove').onclick=e=>{if(e.target.id==='ovMove')closeOv('ovMove')};
 $('#ovEmpViol').onclick=e=>{if(e.target.id==='ovEmpViol')closeOv('ovEmpViol')};
+$('#ovClose').onclick=e=>{if(e.target.id==='ovClose')closeOv('ovClose')};
 $('#ovLoc').onclick=e=>{if(e.target.id==='ovLoc')closeOv('ovLoc')};
 $$('#vSev button').forEach(b=>b.onclick=()=>{$$('#vSev button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
 
@@ -887,6 +917,7 @@ async function loadDATA(){
 async function startApp(){
   try{ await loadDATA(); }catch(e){ document.getElementById('loginMsg').style.color='var(--abs)';document.getElementById('loginMsg').textContent='تعذّر تحميل البيانات: '+(e.message||e); return; }
   try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';}}catch(e){}
+  try{await loadVIOL();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();go('dashboard');

@@ -492,7 +492,7 @@ const STAT={};
 let OUTAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
-let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
+let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,soundOn:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
 let CHK=[false,false,false];let SIGN=[false,false];
 
 const STATMAP={ok:['موجودة','c-ok'],brk:['بريك','c-brk'],wc:['دورات','c-wc'],exc:['استئذان','c-exc'],abs:['غياب','c-abs'],late:['تأخير','c-late'],off:['راحة','c-off']};
@@ -521,6 +521,10 @@ function setStatRaw(wk,sh,li,si,v){STAT[sk(wk,sh,li,si)]=v;}
 async function loadLive(){try{const r=await sb.from('live_state').select('*').eq('id',1).single();if(r.data)applyLive(r.data);}catch(e){}}
 function applyLive(row){if(!row||row.by===CLIENT_ID)return;try{Object.keys(STAT).forEach(k=>delete STAT[k]);Object.assign(STAT,row.stat||{});}catch(e){}DISPATCH=row.dispatch||{};COV=row.cov||{};OUTAT=row.outat||{};try{if(typeof RENDER.dashboard==='function')RENDER.dashboard();}catch(e){}try{const ov=$('#ovLoc');if(ov&&ov.classList.contains('show'))renderLocModal();}catch(e){}try{updateBadges();}catch(e){}}
 function pushLive(){if(!LIVE_ON)return;clearTimeout(_pushT);_pushT=setTimeout(async()=>{try{await sb.from('live_state').update({stat:STAT,dispatch:DISPATCH,cov:COV,outat:OUTAT,by:CLIENT_ID,updated_at:new Date().toISOString()}).eq('id',1);}catch(e){}},250);}
+let _ac=null;
+function _audioCtx(){if(!_ac){try{_ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(_ac&&_ac.state==='suspended'){try{_ac.resume();}catch(e){}}return _ac;}
+(function(){const unlock=()=>{_audioCtx();};['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));})();
+function playChime(urgent){if(SETTINGS&&SETTINGS.soundOn===false)return;try{const ac=_audioCtx();if(!ac)return;const t0=ac.currentTime;const notes=urgent?[[988,0],[988,0.18],[1319,0.36]]:[[880,0],[1175,0.14]];notes.forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0.0001,t0+t);g.gain.exponentialRampToValueAtTime(urgent?0.3:0.22,t0+t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+t+0.4);o.start(t0+t);o.stop(t0+t+0.42);});}catch(e){}}
 function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>applyLive(p.new))
   .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
@@ -528,7 +532,7 @@ function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'daily_reports'},()=>{if($('#v-report')&&$('#v-report').classList.contains('show'))RENDER.report();})
   .on('postgres_changes',{event:'*',schema:'public',table:'handovers'},()=>{if($('#v-report')&&$('#v-report').classList.contains('show'))RENDER.report();})
   .on('postgres_changes',{event:'*',schema:'public',table:'wa_messages'},()=>{if($('#v-messages')&&$('#v-messages').classList.contains('show'))RENDER.messages();})
-  .on('postgres_changes',{event:'*',schema:'public',table:'wa_requests'},()=>{loadWAReqs().then(()=>{try{if($('#v-requests')&&$('#v-requests').classList.contains('show'))RENDER.requests();}catch(e){}try{updateBadges();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'wa_requests'},p=>{const nw=p&&p.new;if(p&&p.eventType==='INSERT'&&nw&&(nw.status==='pending'||['presence','crowd','suggestion','complaint'].includes(nw.type))){const urgent=nw.type==='crowd'||nw.type==='presence';playChime(urgent);try{const tn=(typeof WTYPE!=='undefined'&&WTYPE[nw.type])||nw.type;toast('🔔 طلب جديد: '+tn+' — '+staffName(nw),urgent?'abs':'wa');}catch(e){}}loadWAReqs().then(()=>{try{if($('#v-requests')&&$('#v-requests').classList.contains('show'))RENDER.requests();}catch(e){}try{updateBadges();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'rounds'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'evaluations'},()=>{loadEvals().then(()=>{try{if($('#empBody'))fillEmp();}catch(e){}try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'round_visits'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
@@ -1078,6 +1082,7 @@ RENDER.settings=()=>{
       <div class="card"><div class="ch"><h3>الأتمتة والتنبيهات</h3></div><div class="cb">
         <div class="fld"><label>التدوير التلقائي للمواقع</label>${tog('s_rot',SETTINGS.autoRotate!==false)}</div>
         <div class="fld"><label>تنبيه فوري عند نقص التغطية</label>${tog('s_alert',SETTINGS.alertShortage!==false)}</div>
+        <div class="fld"><label>🔔 صوت تنبيه عند وصول طلب جديد <button onclick="playChime(false)" style="margin-right:6px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--gold2);border-radius:9px;padding:3px 10px;font-family:inherit;font-size:11px;font-weight:700">جرّب الصوت</button></label>${tog('s_sound',SETTINGS.soundOn!==false)}</div>
         <div class="fld"><label>رقم واتساب استقبال الطلبات</label><input id="setWa" dir="ltr" oninput="SETTINGS.waNumber=this.value" placeholder="+966 5X XXX XXXX" value="${SETTINGS.waNumber||''}" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:14px"></div>
         <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveSettings()">حفظ الإعدادات</button>
       </div></div>
@@ -1092,7 +1097,7 @@ RENDER.settings=()=>{
   const bindW=(id,t)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS.waDur=SETTINGS.waDur||{};SETTINGS.waDur[t]=Number(b.dataset.v);RENDER.settings();});
   bindW('wd_break','break');bindW('wd_wc','wc');bindW('wd_leave','leave');
   bind('s_late','lateGrace',Number);bind('s_abs','absenceAfter',Number);
-  bind('s_rot','autoRotate',v=>v==='1');bind('s_alert','alertShortage',v=>v==='1');
+  bind('s_rot','autoRotate',v=>v==='1');bind('s_alert','alertShortage',v=>v==='1');bind('s_sound','soundOn',v=>v==='1');
 };
 
 /* ============ مقترحات التطوير ============ */

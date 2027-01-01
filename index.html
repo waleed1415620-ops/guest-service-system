@@ -17,7 +17,7 @@
   --gold:#c6a15c; --gold2:#dcbd7e; --gold-deep:#9c7d3f; --gold-soft:rgba(198,161,92,.13);
   --brand:#c6a15c; --brand-deep:#9c7d3f;
   --text:#f4eee3; --dim:#d2cabb; --muted:#9b9488;
-  --ok:#5ba37d; --okb:rgba(91,163,125,.14); --brk:#d6a24c; --brkb:rgba(214,162,76,.14);
+  --ok:#caa85e; --okb:rgba(202,168,94,.15); --brk:#d6a24c; --brkb:rgba(214,162,76,.14);
   --wc:#7f9cb0; --wcb:rgba(127,156,176,.14); --exc:#a98ba6; --excb:rgba(169,139,166,.14);
   --abs:#d86b6b; --absb:rgba(216,107,107,.14); --late:#dd9152; --lateb:rgba(221,145,82,.14);
   --glow:0 0 0 1px rgba(216,180,90,.07),0 18px 40px -18px rgba(0,0,0,.7);
@@ -523,8 +523,8 @@ RENDER.dashboard=()=>{
     const offc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='off').length;
     const brkc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='brk').length;
     return `<button class="loc${clsL==='crit'?' crit':''}" onclick="openLoc(${li})" style="${brkc?'outline:2px solid var(--brk);outline-offset:-2px':''}">
-      <span class="pill ${clsL}">${clsL==='full'?'مكتمل':clsL==='low'?'ناقص':'حرِج'}</span>${ROUND&&!scen?(visitOf(L.loc)?`<span style="position:absolute;top:13px;left:13px;font-size:9.5px;font-weight:800;color:var(--ok)">✓ ${secStr(visitOf(L.loc).visited_at)}</span>`:`<span style="position:absolute;top:13px;left:13px;font-size:9.5px;color:var(--muted)">متبقّي</span>`):''}
-      <div class="zone">${L.staff.length} مُسكّنة${offc?` · ${offc} راحة`:''}${brkc?` · <span style="color:var(--brk)">${brkc} بريك (مغطّى)</span>`:''}</div><div class="ln">${L.loc}</div>
+      <span class="pill ${clsL}">${clsL==='full'?'مكتمل':clsL==='low'?'ناقص':'حرِج'}</span>
+      <div class="zone">${L.staff.length} مُسكّنة${offc?` · ${offc} راحة`:''}${brkc?` · <span style="color:var(--brk)">${brkc} بريك (مغطّى)</span>`:''}</div><div class="ln">${L.loc}</div>${ROUND&&!scen?`<div style="font-size:10.5px;font-weight:700;margin:1px 0 6px;${visitOf(L.loc)?'color:var(--ok)':'color:var(--muted)'}">${visitOf(L.loc)?'✓ زُرت '+secStr(visitOf(L.loc).visited_at):'• متبقّي في الجولة'}</div>`:''}
       <div class="fill"><b style="color:${col}">${p}</b><span>/ ${L.req} المطلوب</span></div>
       <div class="bar"><i style="width:${Math.min(100,pc)}%;background:${col};color:${col}"></i></div></button>`;}).join('');
   const info=shiftInfo(wk,cs);
@@ -594,7 +594,7 @@ function renderLocModal(){const wk=dWk(),cs=dSh(),F=field(wk,cs),L=F[OPENLI];if(
   else if(scen)head=`<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">محاكاة: ${DATA.weeks[wk-1]} · يوم ${dDay()} — عرض فقط للتحقق</div>`;
   let rvb='';
   if(ROUND&&!L.pool&&live){const v=visitOf(L.loc);
-    if(v){rvb=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(91,163,125,.4);background:rgba(91,163,125,.1);border-radius:13px"><div style="font-weight:800;color:var(--ok)">✓ زُرت في الجولة · ${secStr(v.visited_at)}</div><div style="font-size:12px;color:var(--dim);margin-top:5px">الموظفة ${v.emp_present?'موجودة':'غير موجودة'}${v.issues?' · يوجد ملاحظة':' · لا مشاكل'}</div>${v.note?`<div style="font-size:12px;color:var(--muted);margin-top:5px">${v.note}</div>`:''}</div>`;}
+    if(v){rvb=`<div style="margin-bottom:12px;padding:12px 13px;border:1px solid rgba(202,168,94,.4);background:rgba(202,168,94,.1);border-radius:13px"><div style="font-weight:800;color:var(--ok)">✓ زُرت في الجولة · ${secStr(v.visited_at)}</div><div style="font-size:12px;color:var(--dim);margin-top:5px">الموظفة ${v.emp_present?'موجودة':'غير موجودة'}${v.issues?' · يوجد ملاحظة':' · لا مشاكل'}</div>${v.note?`<div style="font-size:12px;color:var(--muted);margin-top:5px">${v.note}</div>`:''}</div>`;}
     else{rvb=`<div style="margin-bottom:12px;padding:13px;border:1px solid rgba(216,180,90,.35);background:var(--gold-soft);border-radius:13px"><div style="font-weight:800;color:var(--gold2);margin-bottom:10px">🚶 تسجيل زيارة الجولة</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">الموظفة موجودة؟</div><div class="seg"><button class="${RV_PRESENT?'on':''}" onclick="RV_PRESENT=true;renderLocModal()">نعم</button><button class="${!RV_PRESENT?'on':''}" onclick="RV_PRESENT=false;renderLocModal()">لا</button></div></div><div><div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">يوجد مشاكل؟</div><div class="seg"><button class="${!RV_ISSUES?'on':''}" onclick="RV_ISSUES=false;renderLocModal()">لا</button><button class="${RV_ISSUES?'on':''}" onclick="RV_ISSUES=true;renderLocModal()">نعم</button></div></div></div>${RV_ISSUES?`<textarea id="rvNote" rows="2" placeholder="اكتب ملاحظة/تقرير عن المشكلة…" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:13px;margin-bottom:9px"></textarea>`:''}<button class="btn ok" style="width:100%" onclick="submitVisit('${L.loc}')">✓ وصلت الموقع الآن — سجّل الزيارة</button></div>`;}
   }
   $('#ovLocBody').innerHTML=rvb+head+staff;}

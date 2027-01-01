@@ -782,20 +782,19 @@ RENDER.requests=async()=>{
   await loadWAReqs();
   const wk=LW(),cs=curShift();let out=0;const F=field(wk,cs);F.forEach((L,li)=>L.staff.forEach((m,si)=>{const s=getStat(wk,cs,li,si);if(s==='brk'||s==='wc')out++;}));
   const max=SETTINGS.max,pc=Math.min(100,out/max*100),full=out>=max;
-  const pend=REQS.filter(r=>r.st==='pending');
-  const reqHtml=pend.length?pend.map(r=>`<div class="req new"><div class="av">${initials(r.name)}</div>
-      <div class="meta"><div class="en">${r.name}</div><div class="el">${r.loc} · وصل ${r.at}</div><div class="msg">طلب عبر واتساب: «${r.type}»</div></div>
-      <div class="acts"><span class="chip c-brk" style="font-size:11.5px">${r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur} دقيقة</span>
-      <button class="btn ok" ${full?'disabled':''} onclick="approve(${r.id})">موافقة</button>
-      <button class="btn no" onclick="reject(${r.id})">رفض</button></div></div>`).join(''):'<p style="color:var(--muted);padding:10px">لا توجد طلبات معلّقة الآن ✦</p>';
-  const done=REQS.filter(r=>r.st!=='pending').slice(-5).reverse().map(r=>`<div class="alert"><div class="ab" style="background:${r.st==='ok'?'var(--okb)':'var(--absb)'};color:${r.st==='ok'?'var(--ok)':'var(--abs)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${r.st==='ok'?'M20 6 9 17l-5-5':'M18 6 6 18M6 6l12 12'}"/></svg></div><div><div class="at">${r.name}</div><div class="as">${r.st==='ok'?'تمت الموافقة — أُرسلت رسالة واتساب':'تم الرفض — طُلب إعادة الطلب لاحقاً'}</div></div></div>`).join('')||'<p style="color:var(--muted)">—</p>';
+  const waPend=WAREQS.filter(r=>r.status==='pending');
+  const reqHtml=waPend.length?waPend.map(r=>`<div class="req new"><div class="av">${initials(staffName(r))}</div>
+      <div class="meta"><div class="en">${staffName(r)} <span dir="ltr" style="color:var(--muted);font-weight:500;font-size:12px">${r.emp_phone||''}</span></div><div class="el">وصل ${r.created_at?fmtAt(r.created_at):''}</div><div class="msg">طلب عبر واتساب: «${WTYPE[r.type]||r.type}»</div></div>
+      <div class="acts"><button class="btn ok" onclick="waApprove('${r.id}')">موافقة</button>
+      <button class="btn no" onclick="waReject('${r.id}')">رفض</button></div></div>`).join(''):'<p style="color:var(--muted);padding:10px">لا توجد طلبات معلّقة الآن ✦</p>';
+  const waRecent=WAREQS.filter(r=>r.status==='approved'||r.status==='rejected'||['presence','crowd','suggestion','complaint'].includes(r.type)).slice(0,6);
+  const done=waRecent.length?waRecent.map(r=>{const alert=['presence','crowd','suggestion','complaint'].includes(r.type);const ok=r.status==='approved';const urg=r.type==='crowd'||r.type==='presence';const bg=alert?(urg?'var(--lateb)':'var(--okb)'):(ok?'var(--okb)':'var(--absb)');const col=alert?(urg?'var(--late)':'var(--ok)'):(ok?'var(--ok)':'var(--abs)');const ic=alert?'M12 2 2 20h20z':(ok?'M20 6 9 17l-5-5':'M18 6 6 18M6 6l12 12');const txt=alert?(r.body?r.body.replace(/</g,'&lt;'):'بلاغ جديد'):(ok?'تمت الموافقة — أُرسل واتساب':'تم الرفض — أُرسل واتساب');return `<div class="alert"><div class="ab" style="background:${bg};color:${col}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${ic}"/></svg></div><div><div class="at">${staffName(r)} · ${WTYPE[r.type]||r.type}</div><div class="as">${txt}</div></div></div>`;}).join(''):'<p style="color:var(--muted)">—</p>';
   $('#v-requests').innerHTML=`<div class="vhead"><div><h2>الطلبات <span class="demo">واتساب · بريك · دورات · استئذان</span></h2><p>طلبات الموظفات عبر واتساب تظهر هنا — توافق أو ترفض والرد يرجع لهن فورًا</p></div></div>
-    ${waReqCardHTML()}
     <div class="capbar"><div><b style="font-size:21px;color:${full?'var(--abs)':'var(--gold2)'}">${out}</b> <span style="color:var(--muted)">/</span> <b>${max}</b> <span style="color:var(--muted);font-size:13px">خارج المواقع الآن</span></div>
       <div class="cg"><i style="width:${pc}%"></i></div>
       <div style="font-size:12.5px;color:${full?'var(--abs)':'var(--muted)'};font-weight:800">${full?'⛔ وصلنا الحد — لازم ترجع وحدة قبل ما تطلع الثانية':'الالتزام مضبوط'}</div></div>
     ${outCardHTML()}
-    <div class="grid2"><div class="card"><div class="ch"><h3>طلبات معلّقة (${pend.length})</h3></div><div class="cb">${reqHtml}</div></div>
+    <div class="grid2"><div class="card"><div class="ch"><h3>طلبات معلّقة (${waPend.length})</h3></div><div class="cb">${reqHtml}</div></div>
       <div class="card"><div class="ch"><h3>آخر الإجراءات</h3></div><div class="cb">${done}</div></div></div>`;
 };
 let OVID=null;

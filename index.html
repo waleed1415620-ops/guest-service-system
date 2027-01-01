@@ -396,6 +396,7 @@ button{font-family:inherit;cursor:pointer}
 
 /* ============ REAL DATA من الكشف ============ */
 let DATA=null, WK=1, SCHSH=1, OPENLI=0, CURRENT_ROLE='employee';
+let EMP=[], EMPSH=0, EMPQ='', ATT={};
 let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
 const STAT={};
@@ -457,6 +458,8 @@ function setWeek(n){WK=n;RENDER.schedule();}
 const NAVS=[
   {id:'dashboard',t:'الرئيسية',i:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'},
   {id:'schedule',t:'الجدول',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'},
+  {id:'employees',t:'ملف الموظفين',i:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="2"/><path d="M8 19a2 2 0 0 1 4 0"/>'},
+  {id:'evaluation',t:'التقييم',i:'<path d="M12 2l2.6 6.2 6.4.5-4.9 4.2 1.5 6.1L12 15.9 6.4 19.2l1.5-6.1L3 8.7l6.4-.5z"/>'},
   {id:'requests',t:'الطلبات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
@@ -550,7 +553,7 @@ function setStat(li,si,k){if(SMODE!=='live')return;const wk=LW(),cs=curShift();s
 function empViols(n){return VIOL.filter(v=>v.emp===n);}
 function empRating(n){let pen=0;empViols(n).forEach(v=>pen+=v.sev==='high'?1.5:v.sev==='mid'?1:0.5);return Math.max(1,Math.round(5-pen));}
 function starBar(r){let s='';for(let i=1;i<=5;i++)s+=`<span style="color:${i<=r?'var(--gold2)':'rgba(255,255,255,.18)'}">${i<=r?'★':'☆'}</span>`;return s;}
-function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>`<div class="alert" style="margin-bottom:9px"><div style="flex:1"><div class="at">${v.type}</div><div class="as">${v.note||'—'} · ${v.at||''}</div></div><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div>`).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
+function showEmpViol(n){const vs=empViols(n);const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};$('#evTitle').textContent='مخالفات '+n;$('#evBody').innerHTML=vs.length?vs.map(v=>{const hasNote=v.note&&v.note!=='—';return `<div style="border:1px solid var(--line2);border-radius:13px;padding:13px;margin-bottom:10px;background:linear-gradient(160deg,var(--raise),var(--panel))"><div style="display:flex;align-items:center;gap:10px;margin-bottom:9px"><div style="flex:1"><div style="font-weight:800">${v.type}</div><div style="font-size:11.5px;color:var(--muted)">${v.at||''}</div></div><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;line-height:1.7"><b style="color:var(--gold2)">ملاحظة المشرف:</b> <span style="color:${hasNote?'var(--text)':'var(--muted)'}">${hasNote?v.note:'لا توجد ملاحظة'}</span></div></div>`;}).join(''):'<div style="color:var(--ok);font-size:13px">لا توجد مخالفات — سجلّها نظيف ✓</div>';closeOv('ovLoc');openOv('ovEmpViol');}
 function violateEmp(n){$('#vEmp').innerHTML=allNames().map(x=>`<option${x===n?' selected':''}>${x}</option>`).join('');$('#vEmp').value=n;closeOv('ovLoc');openOv('ovViol');}
 let MOVESRC=null;
 function openMove(li,si){const wk=dWk(),cs=dSh();const F=field(wk,cs);const L=F[li];if(!L)return;const m=L.staff[si];if(!m)return;MOVESRC={wk,cs,fromLoc:L.loc,name:m.n};const opts=F.filter(x=>!x.pool&&x.loc!==L.loc).map(x=>`<option value="${x.loc}">${x.loc}</option>`).join('');$('#mvName').textContent=m.n;$('#mvFrom').textContent=L.loc;$('#mvTo').innerHTML=opts;closeOv('ovLoc');openOv('ovMove');}
@@ -830,6 +833,34 @@ async function createUserAdmin(){const name=$('#uName').value.trim(),email=$('#u
   $('#uName').value='';$('#uEmail').value='';$('#uPass').value='';
   setTimeout(loadUsers,700);}
 async function updateRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error){toast('تعذّر تغيير الصلاحية: '+error.message,'abs');}else{toast('تم تحديث الصلاحية → '+(ROLEAR[role]||role),'ok');loadUsers();}}
+async function ensureEMP(){ if(!EMP.length){const{data}=await sb.from('employees').select('id,name,company,phone,shift,rest_day').order('shift').order('name');EMP=data||[];} }
+RENDER.employees=async()=>{ await ensureEMP(); drawEmpShell(); };
+function empShifts(){return [{id:0,name:'الكل'},{id:1,name:'الوردية الأولى'},{id:2,name:'الوردية الثانية'},{id:3,name:'الوردية الثالثة'}];}
+function drawEmpShell(){const sh=empShifts();
+  $('#v-employees').innerHTML=`<div class="vhead"><div><h2>ملف الموظفين</h2><p>كل الموظفين مرتّبين حسب الوردية — اسحب الكشف أو ارفع كشف الحضور والانصراف</p></div></div>
+    <div class="capbar" style="flex-wrap:wrap;gap:10px;margin-bottom:14px">
+      <input id="empSearch" value="${EMPQ}" oninput="EMPQ=this.value;fillEmp()" placeholder="بحث بالاسم…" style="flex:1;min-width:160px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:11px;padding:10px 13px;font-family:inherit">
+      <button class="btn ok" onclick="exportEmployees()">⬇ سحب كشف (Excel)</button>
+      <label class="btn" style="background:rgba(90,166,255,.12);border:1px solid rgba(90,166,255,.35);color:var(--wc);cursor:pointer;display:inline-flex;align-items:center">⬆ رفع كشف الحضور<input type="file" accept=".csv,.txt" style="display:none" onchange="importAttendance(this.files[0]);this.value=''"></label>
+    </div>
+    <div style="margin-bottom:14px"><div class="seg">${sh.map(s=>`<button class="${EMPSH===s.id?'on':''}" onclick="EMPSH=${s.id};drawEmpShell()">${s.name}</button>`).join('')}</div></div>
+    <div class="card"><div class="ch"><h3>القائمة <span id="empCount" style="color:var(--muted);font-weight:600;font-size:13px"></span></h3>${Object.keys(ATT).length?`<button class="chlink" onclick="ATT={};drawEmpShell()">مسح كشف الحضور</button>`:''}</div><div class="cb" style="padding:4px"><table class="vtable"><thead><tr><th>الاسم</th><th>الشركة</th><th>الجوال</th><th>الراحة</th><th>الوردية</th><th>الحضور</th></tr></thead><tbody id="empBody"></tbody></table></div></div>`;
+  fillEmp();
+}
+function fillEmp(){const el=$('#empBody');if(!el)return;const q=(EMPQ||'').trim();const list=EMP.filter(e=>(EMPSH===0||e.shift===EMPSH)&&(!q||(e.name||'').includes(q)));const cc=$('#empCount');if(cc)cc.textContent='· '+list.length+' موظف/ة';
+  el.innerHTML=list.map(e=>{const at=ATT[(e.name||'').trim()];const atChip=at?`<span class="chip ${/غياب/.test(at.st)?'c-abs':/تأخير|متأخر/.test(at.st)?'c-late':'c-ok'}">${at.st}${at.in?' · '+at.in:''}${at.out?' - '+at.out:''}</span>`:'<span style="color:var(--muted);font-size:11px">—</span>';
+    return `<tr><td style="font-weight:800">${e.name}</td><td>${e.company||'—'}</td><td dir="ltr">${e.phone||'—'}</td><td>${e.rest_day||'—'}</td><td>الوردية ${e.shift}</td><td>${atChip}</td></tr>`;}).join('')||'<tr><td colspan="6" style="color:var(--muted)">لا نتائج</td></tr>';
+}
+function csvCell(c){return `"${(''+(c==null?'':c)).replace(/"/g,'""')}"`;}
+function exportEmployees(){const list=EMP.filter(e=>EMPSH===0||e.shift===EMPSH);const head=['الاسم','الشركة','الجوال','يوم الراحة','الوردية','الحضور'];const lines=[head.map(csvCell).join(',')];list.forEach(e=>{const at=ATT[(e.name||'').trim()];lines.push([e.name,e.company||'',e.phone||'',e.rest_day||'','الوردية '+e.shift,at?at.st:''].map(csvCell).join(','));});const csv='\ufeff'+lines.join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='كشف_الموظفين.csv';document.body.appendChild(a);a.click();a.remove();toast('تم تنزيل الكشف','ok');}
+function splitCsv(line){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(ch===','&&!q){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out;}
+function importAttendance(file){if(!file)return;const rd=new FileReader();rd.onload=()=>{try{const txt=(''+rd.result).replace(/^\ufeff/,'');const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(lines.length<2){toast('الملف فاضي','abs');return;}const hdr=splitCsv(lines[0]).map(h=>h.trim());const iName=hdr.findIndex(h=>h.includes('اسم'));const iSt=hdr.findIndex(h=>/حالة|حضور|غياب/.test(h));const iIn=hdr.findIndex(h=>/دخول/.test(h));const iOut=hdr.findIndex(h=>/خروج|انصراف/.test(h));if(iName<0){toast('ما لقيت عمود «الاسم» في الملف','abs');return;}ATT={};let n=0;for(let k=1;k<lines.length;k++){const c=splitCsv(lines[k]);const nm=(c[iName]||'').trim();if(!nm)continue;ATT[nm]={st:(iSt>=0?(c[iSt]||'').trim():'')||'حاضر',in:iIn>=0?(c[iIn]||'').trim():'',out:iOut>=0?(c[iOut]||'').trim():''};n++;}drawEmpShell();toast('تم رفع كشف الحضور — '+n+' سجل','ok');}catch(e){toast('تعذّر قراءة الملف: '+e.message,'abs');}};rd.readAsText(file,'utf-8');}
+RENDER.evaluation=async()=>{ await ensureEMP(); drawEval(); };
+function drawEval(){const rows=EMP.map(e=>({e,r:empRating(e.name),v:empViols(e.name).length})).sort((a,b)=>a.r-b.r||b.v-a.v);
+  const body=rows.map(({e,r,v})=>`<tr><td style="font-weight:800">${e.name}</td><td>الوردية ${e.shift}</td><td dir="ltr" style="font-size:14px;letter-spacing:1px">${starBar(r)} <span style="color:var(--muted);font-size:11px">${r}/5</span></td><td style="text-align:center">${v?`<button onclick="showEmpViol('${e.name}')" style="background:var(--absb);color:var(--abs);border:1px solid rgba(255,107,107,.4);border-radius:999px;min-width:26px;height:24px;font-weight:900;font-size:12px;padding:0 8px;cursor:pointer">${v}</button>`:'<span style="color:var(--ok);font-size:12px">0</span>'}</td></tr>`).join('');
+  $('#v-evaluation').innerHTML=`<div class="vhead"><div><h2>التقييم</h2><p>تقييم كل موظفة بالنجوم — يُحسب تلقائياً من المخالفات، والأقل تقييماً يظهر أولاً</p></div></div>
+    <div class="card"><div class="cb" style="padding:4px"><table class="vtable"><thead><tr><th>الموظفة</th><th>الوردية</th><th>التقييم</th><th style="text-align:center">المخالفات</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
 async function loadDATA(){
   const [r1,r2,r3]=await Promise.all([
     sb.from('employees').select('id,name,company,phone,rest_day'),

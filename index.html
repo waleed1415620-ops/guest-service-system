@@ -955,6 +955,17 @@ RENDER.messages=()=>{
       <b style="color:var(--gold2)">هذا أقوى من الورق</b>: موثّق بالوقت، ومربوط برقمها، ولا تقدر تنكره — بدون طباعة ولا ورق.
     </div></div>`;
 };
+async function resetAllData(){if(!confirm('تصفير كل بيانات التجربة؟ (مخالفات، تقييمات، جولات، تقارير، عهد، وحالات الموظفات) — لا يمكن التراجع.'))return;try{
+  await sb.from('violations').delete().not('id','is',null);
+  await sb.from('evaluations').delete().not('id','is',null);
+  await sb.from('round_visits').delete().not('id','is',null);
+  await sb.from('rounds').delete().not('id','is',null);
+  await sb.from('daily_reports').delete().not('id','is',null);
+  await sb.from('handovers').delete().not('id','is',null);
+  Object.keys(STAT).forEach(k=>delete STAT[k]);DISPATCH={};COV={};OUTAT={};VIOL=[];EVALS=[];ROUND=null;VISITS=[];
+  await sb.from('live_state').update({stat:{},dispatch:{},cov:{},outat:{},by:CLIENT_ID,updated_at:new Date().toISOString()}).eq('id',1);
+  toast('تم تصفير كل بيانات التجربة ✓ — جارٍ التحديث','ok');setTimeout(()=>location.reload(),1000);
+}catch(e){toast('تعذّر التصفير: '+(e.message||e),'abs');}}
 async function loadSettings(){try{const r=await sb.from('app_settings').select('data').eq('id',1).single();if(r.data&&r.data.data)SETTINGS=Object.assign(SETTINGS,r.data.data);}catch(e){}}
 async function saveSettings(){const r=await sb.from('app_settings').update({data:SETTINGS,updated_at:new Date().toISOString()}).eq('id',1);if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}toast('تم حفظ الإعدادات لكل النظام','ok');}
 RENDER.settings=()=>{
@@ -984,6 +995,7 @@ RENDER.settings=()=>{
         <div class="alert"><div class="ab" style="background:var(--excb);color:var(--exc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M15 8a3 3 0 1 0 0-.1M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></svg></div><div><div class="at">أدوار النظام</div><div class="as">أدمن · مشرف وردية · مساعد مشرف · موظفة</div></div></div>
         <div class="alert"><div class="ab" style="background:var(--okb);color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="at">إدارة المستخدمين</div><div class="as">من شاشة «المستخدمون والصلاحيات» — إضافة حساب وتحديد الدور</div></div></div>
       </div></div>
+      ${CURRENT_ROLE==='admin'?`<div class="card" style="grid-column:1/-1;border-color:rgba(240,84,90,.4)"><div class="ch"><h3 style="color:var(--st-crit)">تصفير بيانات التجربة</h3></div><div class="cb"><div style="font-size:12.5px;color:var(--muted);line-height:1.8;margin-bottom:12px">يحذف كل المخالفات والتقييمات والجولات والتقارير والعهد، ويرجّع حالات الموظفات للوضع الطبيعي — للبدء من جديد. لا يمكن التراجع.</div><button class="btn no" style="width:100%;border-color:rgba(240,84,90,.5);color:var(--st-crit)" onclick="resetAllData()">تصفير كل بيانات التجربة</button></div></div>`:''}
     </div>`;
   const bind=(id,key,fn)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS[key]=fn(b.dataset.v);RENDER.settings();});
   bind('s_dur','dur',Number);bind('s_course','courseDur',Number);bind('s_max','max',Number);bind('s_fl','floaters',Number);

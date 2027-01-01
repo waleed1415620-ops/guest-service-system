@@ -313,7 +313,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="loginField"><label>كلمة المرور</label><input id="loginPass" type="password" dir="ltr" autocomplete="current-password" placeholder="********"></div>
     <button id="loginBtn" class="loginBtn" type="submit">تسجيل الدخول</button>
     <div id="loginMsg" class="loginMsg"></div>
-    <div class="loginToggle"><a id="signupLink" onclick="toggleSignup()">أول مرة؟ إنشاء حساب</a></div>
+    <div class="loginToggle" style="color:var(--muted);font-size:11.5px">للحصول على حساب تواصل مع مدير النظام</div>
   </form>
 </div>
 
@@ -386,7 +386,7 @@ button{font-family:inherit;cursor:pointer}
 <script>
 
 /* ============ REAL DATA من الكشف ============ */
-let DATA=null, WK=1, SCHSH=1, OPENLI=0;
+let DATA=null, WK=1, SCHSH=1, OPENLI=0, CURRENT_ROLE='employee';
 let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
 const STAT={};
@@ -452,10 +452,11 @@ const NAVS=[
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
   {id:'violations',t:'المخالفات',i:'<path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/>'},
+  {id:'users',t:'المستخدمون والصلاحيات',i:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',admin:true},
   {id:'settings',t:'الإعدادات',i:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/>'},
 ];
 function renderNav(){
-  $('#rail').innerHTML=NAVS.map(n=>`<button class="nav" data-v="${n.id}">
+  $('#rail').innerHTML=NAVS.filter(n=>!n.admin||CURRENT_ROLE==='admin').map(n=>`<button class="nav" data-v="${n.id}">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${n.i}</svg>
     <span>${n.t}</span>${n.badge?`<span class="badge" id="navBadge">0</span>`:''}</button>`).join('');
   $$('.nav').forEach(b=>b.onclick=()=>go(b.dataset.v));
@@ -769,6 +770,7 @@ main.innerHTML=NAVS.map(n=>`<section class="view" id="v-${n.id}"></section>`).jo
 const SB_URL='https://pjuddnutkkzzovnwqxtf.supabase.co';
 const SB_KEY='sb_publishable_CJmvxfqFHJHjKBzkhkaplw_PmYYqX3Q';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const sbAdmin=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'gs-admin-tmp'}});
 let SIGNUP=false;
 function toggleSignup(){SIGNUP=!SIGNUP;document.getElementById('loginBtn').textContent=SIGNUP?'إنشاء حساب':'تسجيل الدخول';document.getElementById('signupLink').textContent=SIGNUP?'لديك حساب؟ تسجيل الدخول':'أول مرة؟ إنشاء حساب';document.getElementById('loginMsg').textContent='';}
 function authErr(e){const m=(e&&e.message)||'';if(/Invalid login/i.test(m))return'البريد أو كلمة المرور غير صحيحة';if(/not confirmed/i.test(m))return'الحساب غير مؤكّد — افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول';if(/already registered/i.test(m))return'هذا البريد مسجّل — سجّل الدخول';if(/Password should|at least/i.test(m))return'كلمة المرور قصيرة (6 أحرف على الأقل)';return m||'تعذّر تسجيل الدخول';}
@@ -785,6 +787,34 @@ async function doLogin(){
   msg.style.color='var(--abs)';msg.textContent=authErr(res.error);
 }
 async function doLogout(){await sb.auth.signOut();location.reload();}
+const ROLEAR={admin:'مدير',supervisor:'مشرف/ة',employee:'موظفة'};
+RENDER.users=()=>{
+  $('#v-users').innerHTML=`<div class="vhead"><div><h2>المستخدمون والصلاحيات</h2><p>أضف مستخدمين وحدّد صلاحياتهم — يدخلون فوراً بالبريد وكلمة المرور بدون تأكيد إيميل</p></div></div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h3>إضافة مستخدم</h3></div><div class="cb">
+        <div class="fld"><label>الاسم</label><input id="uName" placeholder="اسم الموظفة أو المشرف"></div>
+        <div class="fld"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" placeholder="name@example.com"></div>
+        <div class="fld"><label>كلمة المرور</label><input id="uPass" type="text" dir="ltr" placeholder="6 أحرف على الأقل"></div>
+        <div class="fld"><label>الصلاحية</label><select id="uRole"><option value="employee">موظفة</option><option value="supervisor">مشرف/ة</option><option value="admin">مدير (كامل الصلاحيات)</option></select></div>
+        <button class="btn ok" style="width:100%" onclick="createUserAdmin()">+ إنشاء المستخدم</button>
+        <div id="uMsg" style="margin-top:11px;font-size:12.5px;font-weight:700;line-height:1.6"></div>
+      </div></div>
+      <div class="card"><div class="ch"><h3>المستخدمون الحاليون</h3><button class="chlink" onclick="loadUsers()">تحديث</button></div><div class="cb"><div id="uList"><div style="color:var(--muted);font-size:13px">...جارٍ التحميل</div></div></div></div>
+    </div>`;
+  loadUsers();
+};
+async function loadUsers(){const el=$('#uList');if(!el)return;const{data,error}=await sb.from('profiles').select('id,name,role').order('role');if(error){el.innerHTML=`<div style="color:var(--abs);font-size:13px">تعذّر التحميل: ${error.message}</div>`;return;}
+  el.innerHTML=(data||[]).map(u=>`<div class="emp"><div class="av">${initials(u.name||'؟').split(' ').join('')}</div><div style="flex:1;min-width:0"><div class="en">${u.name||'—'}</div><div class="el">${ROLEAR[u.role]||u.role}</div></div><select onchange="updateRole('${u.id}',this.value)" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-weight:700;font-size:12px"><option value="employee"${u.role==='employee'?' selected':''}>موظفة</option><option value="supervisor"${u.role==='supervisor'?' selected':''}>مشرف/ة</option><option value="admin"${u.role==='admin'?' selected':''}>مدير</option></select></div>`).join('')||'<div style="color:var(--muted);font-size:13px">لا يوجد مستخدمون بعد</div>';}
+async function createUserAdmin(){const name=$('#uName').value.trim(),email=$('#uEmail').value.trim(),pass=$('#uPass').value,role=$('#uRole').value,msg=$('#uMsg');
+  if(!name||!email||!pass){msg.style.color='var(--abs)';msg.textContent='اكمل الاسم والبريد وكلمة المرور';return;}
+  if(pass.length<6){msg.style.color='var(--abs)';msg.textContent='كلمة المرور 6 أحرف على الأقل';return;}
+  msg.style.color='var(--muted)';msg.textContent='لحظة...';
+  const{error}=await sbAdmin.auth.signUp({email,password:pass,options:{data:{name,role}}});
+  if(error){msg.style.color='var(--abs)';msg.textContent='تعذّر الإنشاء: '+authErr(error);return;}
+  msg.style.color='var(--ok)';msg.textContent='تم إنشاء «'+name+'» ✓ تقدر تدخل الآن بالبريد وكلمة المرور مباشرة';
+  $('#uName').value='';$('#uEmail').value='';$('#uPass').value='';
+  setTimeout(loadUsers,700);}
+async function updateRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error){toast('تعذّر تغيير الصلاحية: '+error.message,'abs');}else{toast('تم تحديث الصلاحية → '+(ROLEAR[role]||role),'ok');loadUsers();}}
 async function loadDATA(){
   const [r1,r2,r3]=await Promise.all([
     sb.from('employees').select('id,name,company,phone,rest_day'),
@@ -810,6 +840,7 @@ async function loadDATA(){
 }
 async function startApp(){
   try{ await loadDATA(); }catch(e){ document.getElementById('loginMsg').style.color='var(--abs)';document.getElementById('loginMsg').textContent='تعذّر تحميل البيانات: '+(e.message||e); return; }
+  try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';}}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();go('dashboard');
   const bp=document.getElementById('btnProfile'); if(bp) bp.onclick=()=>{ if(confirm('تسجيل الخروج من النظام؟')) doLogout(); };

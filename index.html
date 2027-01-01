@@ -444,7 +444,7 @@ let OUTAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
 let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
-let CHK=[false,false,false,false,false,false];let SIGN=[false,false];
+let CHK=[false,false,false];let SIGN=[false,false];
 
 const STATMAP={ok:['موجودة','c-ok'],brk:['بريك','c-brk'],wc:['دورات','c-wc'],exc:['استئذان','c-exc'],abs:['غياب','c-abs'],late:['تأخير','c-late'],off:['راحة','c-off']};
 const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -476,6 +476,8 @@ function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>applyLive(p.new))
   .on('postgres_changes',{event:'*',schema:'public',table:'violations'},()=>{loadVIOL().then(()=>{try{RENDER.violations();}catch(e){}try{updateBadges();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'},p=>{if(p.new&&p.new.data){SETTINGS=Object.assign(SETTINGS,p.new.data);try{RENDER.settings();}catch(e){}try{RENDER.dashboard();}catch(e){}}})
+  .on('postgres_changes',{event:'*',schema:'public',table:'daily_reports'},()=>{if($('#v-report')&&$('#v-report').classList.contains('show'))RENDER.report();})
+  .on('postgres_changes',{event:'*',schema:'public',table:'handovers'},()=>{if($('#v-report')&&$('#v-report').classList.contains('show'))RENDER.report();})
   .on('postgres_changes',{event:'*',schema:'public',table:'rounds'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'evaluations'},()=>{loadEvals().then(()=>{try{if($('#empBody'))fillEmp();}catch(e){}try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'round_visits'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
@@ -770,24 +772,64 @@ RENDER.tracking=()=>{
 };
 
 /* ============ التقرير ============ */
-const CHKLABELS=['جميع المواقع مغطّاة بالعدد المطلوب نهاية الوردية','تم جرد العربات الكهربائية وإرجاعها لنقطة الشحن','تسليم الموقع للوردية التالية بدون نواقص','معالجة شكاوى الضيوف المسجلة خلال الوردية','التأكد من نظافة ومظهر الفريق','رفع المخالفات والملاحظات في النظام'];
-RENDER.report=()=>{
-  const info=shiftInfo(LW(),curShift());
-  const supN=info.sup?info.sup.staff[0].n:'—',asstN=info.asst?info.asst.staff[0].n:'—';
-  const chks=CHKLABELS.map((t,i)=>`<div class="chk ${CHK[i]?'done':''}" onclick="CHK[${i}]=!CHK[${i}];RENDER.report()"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lab">${t}</span></div>`).join('');
-  const allDone=CHK.every(Boolean);const closed=SIGN[0]&&SIGN[1];
-  const sign=(i,role,nm)=>SIGN[i]?`<div class="sign signed"><div class="ck"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><div class="who2">${role}</div><div class="nm">${nm}</div><div style="font-size:11px;color:var(--ok);font-weight:800">وقّع — ${nowStr()}</div></div>`
-    :`<div class="sign"><div class="who2">${role}</div><div class="nm">${nm}</div><button class="btn ok" ${allDone?'':'disabled'} onclick="SIGN[${i}]=true;RENDER.report();toast('تم توقيع ${role}','ok')">توقيع وإغلاق</button></div>`;
-  $('#v-report').innerHTML=`<div class="vhead"><div><h2>التقرير اليومي <span class="demo">${DATA.shifts[curShift()-1].name}</span></h2><p>تشيك ليست نهاية الوردية — لا يُغلق التقرير إلا بتوقيع المشرف والمساعد معاً</p></div>
-    <span class="chip ${closed?'c-ok':'c-late'}">${closed?'التقرير مغلق ✓':'تحت الإعداد'}</span></div>
+const CHKLABELS=['جميع المواقع مغطّاة بالعدد المطلوب حتى نهاية الوردية','معالجة شكاوى الضيوف المسجّلة خلال الوردية','رفع المخالفات والملاحظات في النظام'];
+let DREPORT=null, HANDOVERS=[];
+function todayStr(){const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return d.toISOString().slice(0,10);}
+async function loadReport(){try{const r=await sb.from('daily_reports').select('*').eq('day',todayStr()).eq('shift',curShift()).order('created_at',{ascending:false}).limit(1);DREPORT=(r.data&&r.data[0])||null;if(DREPORT){CHK=[!!DREPORT.chk_coverage,!!DREPORT.chk_complaints,!!DREPORT.chk_violations];}}catch(e){DREPORT=null;}}
+async function loadHandovers(){try{const r=await sb.from('handovers').select('*').eq('day',todayStr()).order('created_at',{ascending:false});HANDOVERS=r.data||[];}catch(e){HANDOVERS=[];}}
+RENDER.report=async()=>{await loadReport();await loadHandovers();drawReport();};
+function setupSignPad(){const c=document.getElementById('sigPad');if(!c)return;const ctx=c.getContext('2d');ctx.strokeStyle='#f4eee3';ctx.lineWidth=2.5;ctx.lineCap='round';let dr=false,has=false;const pos=e=>{const r=c.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return[(t.clientX-r.left)*(c.width/r.width),(t.clientY-r.top)*(c.height/r.height)];};const dn=e=>{dr=true;has=true;const[x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);e.preventDefault();};const mv=e=>{if(!dr)return;const[x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke();e.preventDefault();};const up=()=>{dr=false;};c.onmousedown=dn;c.onmousemove=mv;window.addEventListener('mouseup',up);c.ontouchstart=dn;c.ontouchmove=mv;c.ontouchend=up;window._sigHas=()=>has;window._sigClear=()=>{ctx.clearRect(0,0,c.width,c.height);has=false;};}
+function clearSig(){if(window._sigClear)window._sigClear();}
+async function submitReport(){if(!(CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor')){toast('التوقيع والإغلاق للمشرف أو المساعد فقط','abs');return;}if(!CHK.every(Boolean)){toast('أكمل قائمة التحقق أولاً','abs');return;}if(window._sigHas&&!window._sigHas()){toast('وقّع في الخانة أولاً','abs');return;}const c=document.getElementById('sigPad');const sig=c?c.toDataURL('image/png'):'';const high=(document.getElementById('repHigh')||{}).value||'';const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const row={shift:curShift(),day:todayStr(),supervisor:me,highlights:high,chk_coverage:!!CHK[0],chk_complaints:!!CHK[1],chk_violations:!!CHK[2],signature:sig,status:'closed',closed_at:new Date().toISOString(),created_by:me};let r;if(DREPORT){r=await sb.from('daily_reports').update(row).eq('id',DREPORT.id);}else{r=await sb.from('daily_reports').insert(row);}if(r.error){toast('تعذّر الرفع: '+r.error.message,'abs');return;}await loadReport();drawReport();toast('تم إغلاق ورفع التقرير ✓','ok');}
+async function createHandover(){const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const g=id=>+((document.getElementById(id)||{}).value||0);const note=(document.getElementById('hoNote')||{}).value||'';const toShift=+((document.getElementById('hoTo')||{}).value||0);const r=await sb.from('handovers').insert({day:todayStr(),from_shift:curShift(),to_shift:toShift,from_user:me,zebra:g('hoZ'),bravo:g('hoB'),cables:g('hoC'),chargers:g('hoCh'),note,status:'pending'});if(r.error){toast('تعذّر التسليم: '+r.error.message,'abs');return;}await loadHandovers();drawReport();toast('تم تسليم العهدة — بانتظار قبول الوردية التالية','ok');}
+async function acceptHandover(id){const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const r=await sb.from('handovers').update({status:'accepted',accepted_by:me,accepted_at:new Date().toISOString()}).eq('id',id);if(r.error){toast('تعذّر القبول: '+r.error.message,'abs');return;}await loadHandovers();drawReport();toast('تم قبول واستلام العهدة ✓','ok');}
+function drawReport(){
+  const info=shiftInfo(LW(),curShift());const supN=info.sup?info.sup.staff[0].n:'—',asstN=info.asst?info.asst.staff[0].n:'—';
+  const closed=DREPORT&&DREPORT.status==='closed';
+  const fromMid=new Date(todayStr()+'T00:00:00');
+  const violToday=VIOL.filter(v=>v.ts&&new Date(v.ts)>=fromMid).length;
+  const evalToday=EVALS.filter(e=>e.created_at&&new Date(e.created_at)>=fromMid).length;
+  const visits=VISITS.length;let critNow=0;const F=field(LW(),curShift());F.forEach((L,li)=>{if(!L.pool&&dPresent(LW(),curShift(),li)<L.req)critNow++;});
+  const canSubmit=(CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor');
+  const chks=CHKLABELS.map((t,i)=>`<div class="chk ${CHK[i]?'done':''}" onclick="${closed?'':`CHK[${i}]=!CHK[${i}];drawReport()`}"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="lab">${t}</span>${closed?`<span style="margin-inline-start:auto;font-size:11px;font-weight:800;color:${CHK[i]?'var(--st-full)':'var(--st-crit)'}">${CHK[i]?'نعم':'لا'}</span>`:''}</div>`).join('');
+  const allDone=CHK.every(Boolean);
+  const editBox=`<div class="card"><div class="ch"><h3>الملاحظات والتوقيع</h3></div><div class="cb">
+      <label style="font-size:12.5px;font-weight:800;color:var(--dim);display:block;margin-bottom:7px">أبرز ما صار في الوردية</label>
+      <textarea id="repHigh" class="notesarea" placeholder="اكتب أبرز ما صار: مشاكل، نواقص تغطية، شكاوى، ملاحظات على الأداء…">${DREPORT?(DREPORT.highlights||''):''}</textarea>
+      <label style="font-size:12.5px;font-weight:800;color:var(--dim);display:block;margin:14px 0 7px">التوقيع (وقّع بإصبعك / الماوس)</label>
+      <div style="background:rgba(255,255,255,.03);border:1px dashed var(--line2);border-radius:12px;padding:6px"><canvas id="sigPad" width="460" height="150" style="width:100%;height:150px;touch-action:none;cursor:crosshair"></canvas></div>
+      <div style="display:flex;gap:9px;margin-top:10px"><button class="btn no" style="flex:none" onclick="clearSig()">مسح التوقيع</button><button class="btn ok" style="flex:1" ${(canSubmit&&allDone)?'':'disabled'} onclick="submitReport()">إغلاق ورفع التقرير</button></div>
+      ${!canSubmit?'<p style="font-size:12px;color:var(--late);margin-top:10px;font-weight:700">⚠ الإغلاق للمشرف أو المساعد فقط</p>':(allDone?'':'<p style="font-size:12px;color:var(--late);margin-top:10px;font-weight:700">⚠ أكمل قائمة التحقق أولاً</p>')}
+    </div></div>`;
+  const closedBox=`<div class="card"><div class="ch"><h3>التقرير المرفوع</h3></div><div class="cb">
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">رفعه: <b style="color:var(--text)">${DREPORT.supervisor||'—'}</b> · ${DREPORT.closed_at?fmtAt(DREPORT.closed_at):''}</div>
+      <div style="background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:10px;padding:11px;line-height:1.8;font-size:13px;margin-bottom:12px"><b style="color:var(--gold2)">أبرز ما صار:</b> ${DREPORT.highlights||'—'}</div>
+      ${DREPORT.signature?`<div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">التوقيع:</div><img src="${DREPORT.signature}" style="max-width:240px;background:#1a1610;border:1px solid var(--line2);border-radius:10px">`:''}
+    </div></div>`;
+  const nextShift=curShift()%3+1;
+  const pend=HANDOVERS.filter(h=>h.status==='pending');
+  const hoForm=`<div class="fld" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px">
+      <div><label style="font-size:11.5px;color:var(--dim);font-weight:700">أجهزة زيبرا</label><input id="hoZ" type="number" min="0" value="0" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit"></div>
+      <div><label style="font-size:11.5px;color:var(--dim);font-weight:700">أجهزة برافو</label><input id="hoB" type="number" min="0" value="0" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit"></div>
+      <div><label style="font-size:11.5px;color:var(--dim);font-weight:700">أسلاك</label><input id="hoC" type="number" min="0" value="0" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit"></div>
+      <div><label style="font-size:11.5px;color:var(--dim);font-weight:700">شواحن</label><input id="hoCh" type="number" min="0" value="0" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit"></div>
+    </div>
+    <div class="fld"><label style="font-size:11.5px;color:var(--dim);font-weight:700">تُسلّم إلى الوردية</label><select id="hoTo" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit"><option value="${nextShift}">${DATA.shifts[nextShift-1].name}</option>${DATA.shifts.filter(x=>x.id!==nextShift).map(x=>`<option value="${x.id}">${x.name}</option>`).join('')}</select></div>
+    <textarea id="hoNote" class="notesarea" style="min-height:60px;margin-top:8px" placeholder="ملاحظة على العهدة (أعطال، نواقص…)"></textarea>
+    <button class="btn ok" style="width:100%;margin-top:9px" onclick="createHandover()">⇄ تسليم العهدة</button>`;
+  const hoList=HANDOVERS.length?HANDOVERS.map(h=>`<div style="border:1px solid var(--line2);border-radius:12px;padding:12px;margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:800;font-size:13px">من ${DATA.shifts[(h.from_shift||1)-1].name} ← ${DATA.shifts[(h.to_shift||1)-1].name}</div><span class="chip ${h.status==='accepted'?'c-ok':'c-late'}" style="font-size:10px">${h.status==='accepted'?'تم الاستلام ✓':'بانتظار القبول'}</span></div><div style="font-size:11.5px;color:var(--muted);margin-top:5px">زيبرا ${h.zebra||0} · برافو ${h.bravo||0} · أسلاك ${h.cables||0} · شواحن ${h.chargers||0}</div>${h.note?`<div style="font-size:11.5px;color:var(--dim);margin-top:4px">${h.note}</div>`:''}<div style="font-size:11px;color:var(--muted);margin-top:5px">سلّمها: ${h.from_user||'—'}${h.status==='accepted'?' · استلمها: '+(h.accepted_by||'—'):''}</div>${h.status==='pending'?`<button class="btn ok" style="margin-top:8px;padding:7px 14px" onclick="acceptHandover('${h.id}')">✓ قبول واستلام</button>`:''}</div>`).join(''):'<div style="color:var(--muted);font-size:12.5px">لا توجد عمليات تسليم اليوم</div>';
+  $('#v-report').innerHTML=`<div class="vhead"><div><h2>التقرير اليومي <span class="demo">${DATA.shifts[curShift()-1].name}</span></h2><p>ملخّص الوردية + قائمة التحقق + التوقيع والإغلاق، وتسليم العهدة</p></div><span class="chip ${closed?'c-ok':'c-late'}">${closed?'مغلق ✓':'تحت الإعداد'}</span></div>
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+      <div class="kpi"><div class="lab">زيارات الجولة</div><div class="val">${visits}</div><div class="sub">من ${roundLocs().length} موقع</div></div>
+      <div class="kpi"><div class="lab">مخالفات اليوم</div><div class="val">${violToday}</div><div class="sub">في النظام</div></div>
+      <div class="kpi"><div class="lab">تقييمات</div><div class="val">${evalToday}</div><div class="sub">خلال الوردية</div></div>
+      <div class="kpi"><div class="lab">مواقع ناقصة الآن</div><div class="val" style="color:${critNow?'var(--st-crit)':'var(--st-full)'}">${critNow}</div><div class="sub">لحظة الإعداد</div></div>
+    </div>
     <div class="grid2"><div class="card"><div class="ch"><h3>قائمة التحقق (${CHK.filter(Boolean).length}/${CHK.length})</h3></div><div class="cb">${chks}</div></div>
-      <div class="card"><div class="ch"><h3>الملاحظات والتوقيع</h3></div><div class="cb">
-        <label style="font-size:12.5px;font-weight:800;color:var(--dim);display:block;margin-bottom:7px">ملاحظات المشرف على الوردية</label>
-        <textarea class="notesarea" placeholder="اكتب أبرز ما صار في الوردية: انسحابات، نواقص تغطية، ملاحظات على الأداء…"></textarea>
-        <div class="signbox">${sign(0,'مشرف الوردية',supN)}${sign(1,'مساعد المشرف',asstN)}</div>
-        ${allDone?'':'<p style="font-size:12px;color:var(--late);margin-top:13px;font-weight:700">⚠ أكمل قائمة التحقق أولاً حتى يُفعّل التوقيع</p>'}
-      </div></div></div>`;
-};
+      ${closed?closedBox:editBox}</div>
+    <div class="card" style="margin-top:16px"><div class="ch"><h3>تسليم العهدة <span style="color:var(--muted);font-weight:600;font-size:12px">· زيبرا/برافو/أسلاك/شواحن</span></h3>${pend.length?`<span class="chip c-late" style="font-size:11px">${pend.length} بانتظار القبول</span>`:''}</div><div class="cb"><div class="grid2"><div>${hoForm}</div><div>${hoList}</div></div></div></div>`;
+  if(!closed)setupSignPad();
+}
 
 /* ============ المخالفات ============ */
 function allNames(){const s=new Set();DATA.shifts.forEach(sh=>field(LW(),sh.id).forEach(L=>L.staff.forEach(m=>s.add(m.n))));return[...s];}

@@ -20,6 +20,7 @@
   --ok:#caa85e; --okb:rgba(202,168,94,.15); --brk:#d6a24c; --brkb:rgba(214,162,76,.14);
   --wc:#7f9cb0; --wcb:rgba(127,156,176,.14); --exc:#a98ba6; --excb:rgba(169,139,166,.14);
   --abs:#d86b6b; --absb:rgba(216,107,107,.14); --late:#dd9152; --lateb:rgba(221,145,82,.14);
+  --st-full:#35c06a; --st-fullb:rgba(53,192,106,.18); --st-low:#f2c24e; --st-lowb:rgba(242,194,78,.18); --st-crit:#f0545a; --st-critb:rgba(240,84,90,.18);
   --glow:0 0 0 1px rgba(216,180,90,.07),0 18px 40px -18px rgba(0,0,0,.7);
   --sheen:inset 0 1px 0 rgba(255,255,255,.05);
 }
@@ -113,9 +114,9 @@ button{font-family:inherit;cursor:pointer}
 .loc{border:1px solid var(--line2);border-radius:15px;padding:14px;text-align:right;position:relative;transition:.18s;
   background:linear-gradient(160deg,var(--raise),var(--panel))}
 .loc:hover{border-color:rgba(216,180,90,.35);transform:translateY(-3px);box-shadow:0 16px 30px -16px rgba(0,0,0,.7),0 0 0 1px rgba(216,180,90,.15)}
-.loc.crit{border-color:var(--abs);animation:critPulse 1.15s ease-in-out infinite}
-@keyframes critPulse{0%,100%{box-shadow:0 0 0 0 rgba(216,107,107,0);border-color:rgba(216,107,107,.4)}50%{box-shadow:0 0 0 3px rgba(216,107,107,.30),0 0 26px rgba(216,107,107,.5);border-color:var(--abs)}}
-@media (prefers-reduced-motion:reduce){.loc.crit{animation:none;box-shadow:0 0 0 3px rgba(216,107,107,.25)}}
+.loc.crit{border-color:var(--st-crit);animation:critPulse 1.1s ease-in-out infinite}
+@keyframes critPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,84,90,0);border-color:rgba(240,84,90,.55)}50%{box-shadow:0 0 0 3px rgba(240,84,90,.35),0 0 26px rgba(240,84,90,.6);border-color:var(--st-crit)}}
+@media (prefers-reduced-motion:reduce){.loc.crit{animation:none;box-shadow:0 0 0 3px rgba(240,84,90,.3)}}
 .loc .zone{font-size:10.5px;color:var(--muted);font-weight:700}
 .loc .ln{font-weight:800;font-size:15px;margin:4px 0 11px;color:var(--text)}
 .loc .fill{display:flex;align-items:baseline;gap:5px}
@@ -124,7 +125,7 @@ button{font-family:inherit;cursor:pointer}
 .bar{height:7px;border-radius:7px;background:rgba(255,255,255,.07);margin-top:10px;overflow:hidden}
 .bar>i{display:block;height:100%;border-radius:7px;box-shadow:0 0 10px currentColor}
 .pill{position:absolute;top:13px;left:13px;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px}
-.pill.full{background:var(--okb);color:var(--ok)} .pill.low{background:var(--lateb);color:var(--late)} .pill.crit{background:var(--absb);color:var(--abs)}
+.pill.full{background:var(--st-fullb);color:var(--st-full)} .pill.low{background:var(--st-lowb);color:var(--st-low)} .pill.crit{background:var(--st-critb);color:var(--st-crit)}
 /* alerts */
 .alert{display:flex;gap:11px;padding:12px 13px;border-radius:13px;margin-bottom:10px;align-items:center;
   background:linear-gradient(160deg,var(--raise),var(--panel));border:1px solid var(--line2)}
@@ -176,8 +177,6 @@ button{font-family:inherit;cursor:pointer}
 .req .meta .en{font-weight:800}.req .meta .el{font-size:11.5px;color:var(--muted)}
 .req .meta .msg{font-size:12px;color:var(--dim);background:rgba(198,161,92,.12);border-radius:8px;padding:4px 9px;margin-top:6px;display:inline-block}
 .req .acts{margin-right:auto;display:flex;gap:8px;align-items:center}
-.sel-dur{border:1px solid var(--line2);background:rgba(255,255,255,.04);border-radius:9px;padding:8px;font-family:inherit;font-weight:800;font-size:12px;color:var(--text)}
-.sel-dur option{background:#0f231b}
 .btn{border:none;border-radius:11px;padding:9px 16px;font-weight:800;font-size:12.5px;transition:.15s}
 .btn.ok{background:linear-gradient(145deg,var(--gold2),var(--gold) 55%,var(--gold-deep));color:#1a1205;box-shadow:0 6px 16px -6px rgba(216,180,90,.6),inset 0 1px 0 rgba(255,255,255,.4)}
 .btn.ok:hover{filter:brightness(1.08)}.btn.ok:disabled{filter:grayscale(.6);opacity:.45}
@@ -441,7 +440,7 @@ let SMODE='live', SWK=1, SDAY='الأحد', SSHIFT=1;   // المحاكاة
 let BSH=1;  // وردية مخطّط البريك
 const STAT={};
 let REQS=[], VIOL=[];
-let VFType='all', VFFrom='', VFTo='';
+let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
 let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true};
 let CHK=[false,false,false,false,false,false];let SIGN=[false,false];
 
@@ -536,7 +535,7 @@ RENDER.dashboard=()=>{
   F.forEach((L,li)=>L.staff.forEach((m,si)=>{tot++;const s=dStat(wk,cs,li,si);if(s==='ok')ok++;else if(s==='brk'||s==='wc')out++;else if(s==='exc')exc++;else if(s==='abs')abs++;else if(s==='late')late++;else if(s==='off')off++;}));
   const avail=tot-off;
   const board=F.map((L,li)=>{if(L.pool){const pr=L.req?Math.round(L.staff.length/L.req*100):100;return `<button class="loc" onclick="openLoc(${li})" style="border-color:rgba(216,180,90,.45)"><span class="pill full" style="background:var(--gold-soft);color:var(--gold2)">تغطيات</span><div class="zone">رصيد المشرف للنقص</div><div class="ln">تغطيات</div><div class="fill"><b style="color:var(--gold2)">${L.staff.length}</b><span>/ ${L.req} متاح</span></div><div class="bar"><i style="width:${pr}%;background:var(--gold);color:var(--gold)"></i></div></button>`;}
-    const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':p>=L.req-1?'low':'crit';const col=clsL==='full'?'var(--ok)':clsL==='low'?'var(--late)':'var(--abs)';
+    const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':p>=L.req-1?'low':'crit';const col=clsL==='full'?'var(--st-full)':clsL==='low'?'var(--st-low)':'var(--st-crit)';
     if(ROUND&&!scen&&RV_FILTER!=='all'){const _vis=!!visitOf(L.loc);if(RV_FILTER==='todo'&&_vis)return'';if(RV_FILTER==='done'&&!_vis)return'';}
     const offc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='off').length;
     const brkc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='brk').length;
@@ -717,7 +716,7 @@ RENDER.requests=()=>{
   const pend=REQS.filter(r=>r.st==='pending');
   const reqHtml=pend.length?pend.map(r=>`<div class="req new"><div class="av">${initials(r.name)}</div>
       <div class="meta"><div class="en">${r.name}</div><div class="el">${r.loc} · وصل ${r.at}</div><div class="msg">طلب عبر واتساب: «${r.type}»</div></div>
-      <div class="acts"><select class="sel-dur" id="dur${r.id}"><option value="15">15 د</option><option value="30" selected>30 د</option><option value="45">45 د</option><option value="60">60 د</option></select>
+      <div class="acts"><span class="chip c-brk" style="font-size:11.5px">${r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur} دقيقة</span>
       <button class="btn ok" ${full?'disabled':''} onclick="approve(${r.id})">موافقة</button>
       <button class="btn no" onclick="reject(${r.id})">رفض</button></div></div>`).join(''):'<p style="color:var(--muted);padding:10px">لا توجد طلبات معلّقة الآن ✦</p>';
   const done=REQS.filter(r=>r.st!=='pending').slice(-5).reverse().map(r=>`<div class="alert"><div class="ab" style="background:${r.st==='ok'?'var(--okb)':'var(--absb)'};color:${r.st==='ok'?'var(--ok)':'var(--abs)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${r.st==='ok'?'M20 6 9 17l-5-5':'M18 6 6 18M6 6l12 12'}"/></svg></div><div><div class="at">${r.name}</div><div class="as">${r.st==='ok'?'تمت الموافقة — أُرسلت رسالة واتساب':'تم الرفض — طُلب إعادة الطلب لاحقاً'}</div></div></div>`).join('')||'<p style="color:var(--muted)">—</p>';
@@ -730,7 +729,7 @@ RENDER.requests=()=>{
 };
 function approve(id){const wk=LW(),cs=curShift();let out=0;field(wk,cs).forEach((L,li)=>L.staff.forEach((m,si)=>{const s=getStat(wk,cs,li,si);if(s==='brk'||s==='wc')out++;}));
   if(out>=SETTINGS.max){toast('وصلت الحد الأقصى للخارجات — لا يمكن الموافقة','abs');return;}
-  const r=REQS.find(x=>x.id===id);r.st='ok';const dur=$('#dur'+id)?.value||SETTINGS.dur;
+  const r=REQS.find(x=>x.id===id);r.st='ok';const dur=r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur;
   setStatRaw(wk,r.sh,r.li,r.si,r.type==='دورات'?'wc':r.type.includes('استئذان')?'exc':'brk');
   RENDER.requests();updateBadges();toast(`✓ وافقت على ${r.name} — أُرسل واتساب: البريك ${dur} دقيقة يبدأ الآن`,'wa');pushLive();}
 function reject(id){const r=REQS.find(x=>x.id===id);r.st='no';RENDER.requests();updateBadges();toast(`أُرسل واتساب لـ ${r.name}: الموقع يحتاج دعم الآن، أعيدي الطلب بعد 20 دقيقة`,'wa');}
@@ -809,7 +808,9 @@ function openEmpCard(n){CUR_EMP=n;const e=EMP.find(x=>x.name===n)||{name:n};$('#
  const violBlock=`<div style="font-weight:800;margin:14px 0 9px">المخالفات ${vs.length?'('+vs.length+')':''}</div>`+(vs.length?vs.map(v=>`<div style="border:1px solid var(--line2);border-radius:11px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${v.type}</b><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">${v.note||''} · <span class="chip ${v.status==='closed'?'c-off':'c-brk'}" style="font-size:10px">${v.status==='closed'?'مغلقة':'مفتوحة'}</span>${v.action&&v.action!=='—'?' · الإجراء: '+v.action:''}</div></div>`).join(''):'<div style="color:var(--ok);font-size:12.5px;margin-bottom:8px">بدون مخالفات ✓</div>');
  const evalBlock=`<div style="font-weight:800;margin:14px 0 9px">تقييمات الجولة ${es.length?'('+es.length+')':''}</div>`+(es.length?es.slice(0,8).map(x=>{const met=EVAL_CRIT.filter(([k])=>x['c_'+k]).map(([k,t])=>t);return `<div style="border:1px solid var(--line2);border-radius:11px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:12px;color:var(--muted)">${fmtAt(x.created_at)}</span><b style="color:var(--gold2)">${(+x.score).toFixed(1)}/5</b></div><div style="font-size:11.5px;color:var(--dim);margin-top:4px">${met.join(' · ')||'—'}</div></div>`;}).join(''):'<div style="color:var(--muted);font-size:12.5px">لا توجد تقييمات بعد</div>');
  $('#empCardBody').innerHTML=info+ratings+actions+'<hr style="border:none;border-top:1px solid var(--line2);margin:8px 0 2px">'+violBlock+evalBlock;openOv('ovEmp');}
+function setVPeriod(pp){const now=new Date();const iso=d=>d.toISOString().slice(0,10);if(pp==='all'){VFFrom='';VFTo='';}else if(pp==='today'){VFFrom=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()));VFTo='';}else if(pp==='7'){VFFrom=iso(new Date(now.getTime()-7*864e5));VFTo='';}else if(pp==='30'){VFFrom=iso(new Date(now.getTime()-30*864e5));VFTo='';}RENDER.violations();}
 RENDER.violations=()=>{
+  const _now=Date.now();if(_now-_vLast>2500){_vLast=_now;loadVIOL().then(()=>{try{if($('#v-violations')&&$('#v-violations').classList.contains('show'))RENDER.violations();}catch(e){}});}
   const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};
   const types=[{k:'all',t:'الكل'},{k:'تأخّر',t:'تأخير'},{k:'انسحاب',t:'انسحاب'},{k:'بريك',t:'تجاوز بريك'},{k:'شكوى',t:'شكاوى'},{k:'الزي',t:'الزي/المظهر'},{k:'التعليمات',t:'عدم الالتزام'}];
   const inRange=(v)=>{if(!VFFrom&&!VFTo)return true;if(!v.ts)return true;const day=new Date(v.ts).toISOString().slice(0,10);if(VFFrom&&day<VFFrom)return false;if(VFTo&&day>VFTo)return false;return true;};
@@ -820,6 +821,7 @@ RENDER.violations=()=>{
   const rows=filtered.map(v=>{const closed=v.status==='closed';return `<tr><td><b>${v.emp}</b></td><td>${v.type}</td><td><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></td><td style="color:var(--muted)">${v.note}</td><td><span class="chip ${closed?'c-off':'c-brk'}">${closed?'مغلقة':'مفتوحة'}</span></td><td style="color:var(--muted)">${v.action||'—'}</td><td style="color:var(--muted);font-variant-numeric:tabular-nums">${v.at}</td><td>${closed?`<button class="btn no" style="padding:6px 11px" onclick="reopenViol('${v.id}')">إعادة فتح</button>`:`<button class="btn ok" style="padding:6px 11px" onclick="openClose('${v.id}')">إغلاق</button>`}</td></tr>`;}).join('');
   $('#v-violations').innerHTML=`<div class="vhead"><div><h2>المخالفات والشكاوى</h2><p>فلترة بالتاريخ والنوع، وترتيب الأكثر مخالفةً، مع الإغلاق وكتابة الإجراء المتخذ</p></div><button class="btn ok" onclick="openViol()">+ تسجيل مخالفة</button></div>
     <div class="capbar" style="flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px">
+      <div class="seg">${[['all','الكل'],['today','اليوم'],['7','7 أيام'],['30','30 يوم']].map(([k,t])=>`<button onclick="setVPeriod('${k}')">${t}</button>`).join('')}</div>
       <div style="display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)">من <input type="date" value="${VFFrom}" onchange="VFFrom=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"> إلى <input type="date" value="${VFTo}" onchange="VFTo=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"></div>
       ${(VFFrom||VFTo)?`<button class="chlink" onclick="VFFrom='';VFTo='';RENDER.violations()">مسح التاريخ</button>`:''}
       <div class="seg" style="margin-right:auto;flex-wrap:wrap">${types.map(t=>`<button class="${VFType===t.k?'on':''}" onclick="VFType='${t.k}';RENDER.violations()">${t.t}</button>`).join('')}</div>

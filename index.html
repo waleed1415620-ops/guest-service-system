@@ -304,7 +304,9 @@ button{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="loginWrap" class="loginWrap">
+<style>.spin{width:40px;height:40px;border:3px solid rgba(216,180,90,.2);border-top-color:#f0d388;border-radius:50%;animation:gspin 1s linear infinite;margin:0 auto}@keyframes gspin{to{transform:rotate(360deg)}}</style>
+<div id="bootLoader" style="position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:radial-gradient(1200px 700px at 50% -10%,rgba(216,180,90,.10),transparent 60%),linear-gradient(160deg,#0a1b14,#08140f)"><div style="text-align:center"><div class="spin"></div><div style="color:#7d968c;margin-top:15px;font-weight:700">جارٍ تحميل نظام خدمة الضيف…</div></div></div>
+<div id="loginWrap" class="loginWrap" style="display:none">
   <form class="loginCard" onsubmit="doLogin();return false">
     <div class="loginLogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="13.5" width="4.5" height="6.5" rx="2.2"/><rect x="17" y="13.5" width="4.5" height="6.5" rx="2.2"/><path d="M18 20a3.2 3.2 0 0 1-3.2 3.2H13"/></svg></div>
     <h1>نظام خدمة الضيف</h1>
@@ -855,10 +857,14 @@ async function startApp(){
   try{ await loadDATA(); }catch(e){ document.getElementById('loginMsg').style.color='var(--abs)';document.getElementById('loginMsg').textContent='تعذّر تحميل البيانات: '+(e.message||e); return; }
   try{const u=(await sb.auth.getUser()).data.user;if(u){const pr=await sb.from('profiles').select('role').eq('id',u.id).maybeSingle();CURRENT_ROLE=(pr.data&&pr.data.role)||'employee';}}catch(e){}
   document.getElementById('loginWrap').style.display='none';
+  {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();go('dashboard');
   const bp=document.getElementById('btnProfile'); if(bp) bp.onclick=()=>{ if(confirm('تسجيل الخروج من النظام؟')) doLogout(); };
 }
-(async()=>{ try{ const {data}=await sb.auth.getSession(); if(data&&data.session){startApp();} }catch(e){} })();
+(async()=>{ let sess=null; try{ const {data}=await sb.auth.getSession(); sess=data&&data.session; }catch(e){}
+  if(sess){ startApp(); }
+  else{ const bl=document.getElementById('bootLoader'); if(bl)bl.style.display='none'; const lw=document.getElementById('loginWrap'); if(lw)lw.style.display=''; }
+})();
 
 </script>
 </body>

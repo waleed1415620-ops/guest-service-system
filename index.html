@@ -1086,11 +1086,13 @@ async function doLogin(){
 // رمز تحقق عند الدخول — لرقم الأدمن فقط، والموظفون يدخلون مباشرة
 let _otp={code:'',exp:0,phone:''};
 async function afterLogin(email){
-  try{await loadSettings();}catch(e){}
-  const wa=SETTINGS.wa||{};
-  const otpEmail=(wa.otpEmail||'').trim().toLowerCase();
-  const phone=normPhone(SETTINGS.adminPhone||'');
-  if(wa.otpOn && otpEmail && phone && (email||'').trim().toLowerCase()===otpEmail){ startLoginOtp(phone); return; }
+  try{
+    try{await loadSettings();}catch(e){}
+    const wa=SETTINGS.wa||{};
+    const otpEmail=(wa.otpEmail||'').trim().toLowerCase();
+    const phone=normPhone(SETTINGS.adminPhone||'');
+    if(wa.otpOn && otpEmail && phone && (email||'').trim().toLowerCase()===otpEmail && document.getElementById('ovOtp')){ startLoginOtp(phone); return; }
+  }catch(e){console.log('otp skip',e);}
   startApp();
 }
 async function sendOtpWA(phone,code){
@@ -1103,6 +1105,7 @@ async function sendOtpWA(phone,code){
   }catch(e){return {ok:false,err:String((e&&e.message)||e)};}
 }
 async function startLoginOtp(phone){
+  if(!document.getElementById('ovOtp')){startApp();return;}
   const code=(''+Math.floor(100000+Math.random()*900000));
   _otp={code,exp:Date.now()+5*60000,phone};
   const el=$('#otpCode'); if(el)el.value='';

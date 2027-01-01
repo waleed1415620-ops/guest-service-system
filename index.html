@@ -398,6 +398,17 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovOverride">
+  <div class="modal">
+    <div class="mh"><h3>تجاوز الحد — موافقة استثنائية</h3><button class="iconbtn" onclick="closeOv('ovOverride')">✕</button></div>
+    <div class="mb">
+      <div class="alert" style="margin-bottom:12px"><div class="ab" style="background:var(--lateb);color:var(--late)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/></svg></div><div><div class="at" id="ovrWho"></div><div class="as" id="ovrInfo"></div></div></div>
+      <div style="font-size:13px;color:var(--dim);line-height:1.8;margin-bottom:10px">الموافقة الآن تتجاوز العدد المسموح وتكون <b style="color:var(--gold2)">على مسؤوليتك</b>. اكتب سبب الحالة الطارئة/الضرورة:</div>
+      <div class="fld"><label>سبب التجاوز</label><textarea id="ovrReason" rows="3" placeholder="مثال: حالة طارئة — الموظفة تحتاج تخرج ضرورة قصوى، وتم تأمين التغطية…"></textarea></div>
+      <button class="btn no" style="width:100%" onclick="confirmOverride()">موافقة استثنائية على مسؤوليتي</button>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ovEval">
   <div class="modal">
     <div class="mh"><h3 id="evalTitle">تقييم</h3><button class="iconbtn" onclick="closeOv('ovEval')">✕</button></div>
@@ -733,11 +744,14 @@ RENDER.requests=()=>{
     <div class="grid2"><div class="card"><div class="ch"><h3>طلبات معلّقة (${pend.length})</h3></div><div class="cb">${reqHtml}</div></div>
       <div class="card"><div class="ch"><h3>آخر الإجراءات</h3></div><div class="cb">${done}</div></div></div>`;
 };
+let OVID=null;
 function approve(id){const wk=LW(),cs=curShift();let out=0;field(wk,cs).forEach((L,li)=>L.staff.forEach((m,si)=>{const s=getStat(wk,cs,li,si);if(s==='brk'||s==='wc')out++;}));
-  if(out>=SETTINGS.max){toast('وصلت الحد الأقصى للخارجات — لا يمكن الموافقة','abs');return;}
-  const r=REQS.find(x=>x.id===id);r.st='ok';const dur=r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur;
+  if(out>=SETTINGS.max){const r=REQS.find(x=>x.id===id);OVID=id;$('#ovrInfo').textContent='الحد الأقصى المسموح '+SETTINGS.max+' خارج الموقع في نفس الوقت (حسب تعليمات الإدارة)، وهو مكتمل الآن.';$('#ovrWho').textContent=r?(r.name+' · '+r.type):'';$('#ovrReason').value='';openOv('ovOverride');return;}
+  doApprove(id,null);}
+function doApprove(id,reason){const wk=LW(),cs=curShift();const r=REQS.find(x=>x.id===id);if(!r)return;r.st='ok';r.override=reason||null;const dur=r.type==='دورات'?SETTINGS.courseDur:SETTINGS.dur;
   setStatRaw(wk,r.sh,r.li,r.si,r.type==='دورات'?'wc':r.type.includes('استئذان')?'exc':'brk');OUTAT[sk(wk,r.sh,r.li,r.si)]=new Date().toISOString();
-  RENDER.requests();updateBadges();toast(`✓ وافقت على ${r.name} — أُرسل واتساب: البريك ${dur} دقيقة يبدأ الآن`,'wa');pushLive();}
+  RENDER.requests();updateBadges();toast(reason?(`⚠ وافقت على ${r.name} على مسؤوليتك — السبب: ${reason}`):`✓ وافقت على ${r.name} — أُرسل واتساب: المدة ${dur} دقيقة تبدأ الآن`,'wa');pushLive();}
+function confirmOverride(){const reason=$('#ovrReason').value.trim();if(!reason){toast('اكتب سبب التجاوز أولاً','abs');return;}closeOv('ovOverride');doApprove(OVID,reason);}
 function reject(id){const r=REQS.find(x=>x.id===id);r.st='no';RENDER.requests();updateBadges();toast(`أُرسل واتساب لـ ${r.name}: الموقع يحتاج دعم الآن، أعيدي الطلب بعد 20 دقيقة`,'wa');}
 
 /* ============ التتبع ============ */
@@ -990,6 +1004,7 @@ $('#ovMove').onclick=e=>{if(e.target.id==='ovMove')closeOv('ovMove')};
 $('#ovEmpViol').onclick=e=>{if(e.target.id==='ovEmpViol')closeOv('ovEmpViol')};
 $('#ovClose').onclick=e=>{if(e.target.id==='ovClose')closeOv('ovClose')};
 $('#ovEval').onclick=e=>{if(e.target.id==='ovEval')closeOv('ovEval')};
+$('#ovOverride').onclick=e=>{if(e.target.id==='ovOverride')closeOv('ovOverride')};
 $('#ovEmp').onclick=e=>{if(e.target.id==='ovEmp')closeOv('ovEmp')};
 $('#ovLoc').onclick=e=>{if(e.target.id==='ovLoc')closeOv('ovLoc')};
 $$('#vSev button').forEach(b=>b.onclick=()=>{$$('#vSev button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});

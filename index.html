@@ -376,7 +376,7 @@ button{font-family:inherit;cursor:pointer}
       <div id="otpMsg" style="font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:14px"></div>
       <div class="fld"><input id="otpCode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="• • • • • •" style="text-align:center;letter-spacing:10px;font-size:22px;font-weight:800" onkeydown="if(event.key==='Enter')verifyOtp()"></div>
       <button class="btn ok" style="width:100%" onclick="verifyOtp()">تأكيد ودخول</button>
-      <button class="btn no" style="width:100%;margin-top:8px" onclick="resendOtp()">إعادة إرسال الرمز</button>
+      <button id="otpResend" class="btn no" style="width:100%;margin-top:8px" onclick="resendOtp()">إعادة إرسال الرمز</button>
       <button id="otpSkip" class="btn no" style="width:100%;margin-top:8px;display:none;border-color:rgba(202,168,94,.5);color:var(--gold2)" onclick="otpSkip()">تخطّي ودخول (الواتساب ما اشتغل)</button>
     </div>
   </div>
@@ -1089,7 +1089,9 @@ async function doLogin(){
   msg.style.color='var(--abs)';msg.textContent=authErr(res.error);
 }
 // رمز تحقق عند الدخول — لرقم الأدمن فقط، والموظفون يدخلون مباشرة
-let _otp={code:'',exp:0,phone:''};
+let _otp={code:'',exp:0,phone:'',sending:false,nextResend:0,timer:null};
+function otpCountdown(){const btn=document.getElementById('otpResend');if(!btn)return;clearInterval(_otp.timer);_otp.timer=setInterval(()=>{const left=Math.ceil((_otp.nextResend-Date.now())/1000);if(left>0){btn.disabled=true;btn.style.opacity='.5';btn.textContent='إعادة الإرسال بعد '+left+' ثانية';}else{clearInterval(_otp.timer);btn.disabled=false;btn.style.opacity='1';btn.textContent='إعادة إرسال الرمز';}},250);}
+async function doSendOtp(phone){if(_otp.sending)return;const code=(''+Math.floor(100000+Math.random()*900000));_otp={code,exp:Date.now()+5*60000,phone,sending:true,nextResend:Date.now()+60000,timer:_otp.timer};const m=$('#otpMsg');if(m){m.textContent='نرسل لك رمز التحقق على واتساب رقمك...';m.style.color='var(--muted)';}otpCountdown();const s=await sendOtpWA(phone,code);_otp.sending=false;const sk=$('#otpSkip');if(m){if(s.ok){m.innerHTML='أرسلنا رمزًا من 6 أرقام على واتساب رقمك <b dir="ltr">'+phone+'</b> — أدخله للمتابعة. صالح 5 دقائق.';m.style.color='var(--gold2)';}else{m.textContent='تعذّر إرسال الرمز ('+s.err+'). تقدر تكمل الدخول بدون رمز.';m.style.color='var(--abs)';if(sk)sk.style.display='block';}}}
 async function afterLogin(email){
   try{
     try{await loadSettings();}catch(e){}
@@ -1111,15 +1113,15 @@ async function sendOtpWA(phone,code){
 }
 async function startLoginOtp(phone){
   if(!document.getElementById('ovOtp')){startApp();return;}
-  const code=(''+Math.floor(100000+Math.random()*900000));
-  _otp={code,exp:Date.now()+5*60000,phone};
   const el=$('#otpCode'); if(el)el.value='';
   const sk=$('#otpSkip'); if(sk)sk.style.display='none';
-  const m=$('#otpMsg'); if(m){m.textContent='نرسل لك رمز التحقق على واتساب رقمك...';m.style.color='var(--muted)';}
   openOv('ovOtp'); if(el)setTimeout(()=>el.focus(),120);
-  const s=await sendOtpWA(phone,code);
-  if(m){if(s.ok){m.innerHTML='أرسلنا رمزًا من 6 أرقام على واتساب رقمك <b dir="ltr">'+phone+'</b> — أدخله للمتابعة. صالح 5 دقائق.';m.style.color='var(--gold2)';}
-    else{m.textContent='تعذّر إرسال الرمز ('+s.err+'). تقدر تكمل الدخول بدون رمز.';m.style.color='var(--abs)';if(sk)sk.style.display='block';}}
+  // إعادة استخدام الرمز الساري إذا أُرسل قريباً — لا نرسل رمزاً جديداً كل مرة
+  if(_otp.code && _otp.phone===phone && Date.now()<_otp.exp && Date.now()<_otp.nextResend){
+    const m=$('#otpMsg'); if(m){m.innerHTML='أدخل الرمز المُرسَل على واتساب رقمك <b dir="ltr">'+phone+'</b>. إن لم يصل، انتظر العدّاد ثم أعد الإرسال.';m.style.color='var(--gold2)';}
+    otpCountdown(); return;
+  }
+  await doSendOtp(phone);
 }
 function verifyOtp(){
   const v=(($('#otpCode')||{}).value||'').replace(/\D/g,''); const m=$('#otpMsg');
@@ -1129,11 +1131,8 @@ function verifyOtp(){
   else if(m){m.textContent='الرمز غير صحيح — حاول مرة أخرى';m.style.color='var(--abs)';}
 }
 async function resendOtp(){
-  if(!_otp.phone)return; const code=(''+Math.floor(100000+Math.random()*900000));
-  _otp.code=code;_otp.exp=Date.now()+5*60000; const m=$('#otpMsg');
-  if(m){m.textContent='نعيد الإرسال...';m.style.color='var(--muted)';}
-  const s=await sendOtpWA(_otp.phone,code);
-  if(m){if(s.ok){m.textContent='أرسلنا رمزًا جديدًا على واتساب';m.style.color='var(--gold2)';}else{m.textContent='تعذّر الإرسال: '+s.err;m.style.color='var(--abs)';const sk=$('#otpSkip');if(sk)sk.style.display='block';}}
+  if(Date.now()<_otp.nextResend)return; // لسه في فترة الانتظار
+  await doSendOtp(_otp.phone||normPhone(SETTINGS.adminPhone||''));
 }
 function otpSkip(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');startApp();}
 async function otpCancel(){_otp={code:'',exp:0,phone:''};closeOv('ovOtp');try{await sb.auth.signOut();}catch(e){}location.reload();}

@@ -113,6 +113,9 @@ button{font-family:inherit;cursor:pointer}
 .loc{border:1px solid var(--line2);border-radius:15px;padding:14px;text-align:right;position:relative;transition:.18s;
   background:linear-gradient(160deg,var(--raise),var(--panel))}
 .loc:hover{border-color:rgba(216,180,90,.35);transform:translateY(-3px);box-shadow:0 16px 30px -16px rgba(0,0,0,.7),0 0 0 1px rgba(216,180,90,.15)}
+.loc.crit{border-color:var(--abs);animation:critPulse 1.15s ease-in-out infinite}
+@keyframes critPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,107,0);border-color:rgba(255,107,107,.4)}50%{box-shadow:0 0 0 3px rgba(255,107,107,.30),0 0 26px rgba(255,107,107,.5);border-color:var(--abs)}}
+@media (prefers-reduced-motion:reduce){.loc.crit{animation:none;box-shadow:0 0 0 3px rgba(255,107,107,.25)}}
 .loc .zone{font-size:10.5px;color:var(--muted);font-weight:700}
 .loc .ln{font-weight:800;font-size:15px;margin:4px 0 11px;color:var(--text)}
 .loc .fill{display:flex;align-items:baseline;gap:5px}
@@ -498,7 +501,7 @@ RENDER.dashboard=()=>{
     const p=dPresent(wk,cs,li),pc=Math.round(p/L.req*100);const clsL=p>=L.req?'full':p>=L.req-1?'low':'crit';const col=clsL==='full'?'var(--ok)':clsL==='low'?'var(--late)':'var(--abs)';
     const offc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='off').length;
     const brkc=L.staff.filter((m,si)=>dStat(wk,cs,li,si)==='brk').length;
-    return `<button class="loc" onclick="openLoc(${li})" style="${brkc?'outline:2px solid var(--brk);outline-offset:-2px':''}">
+    return `<button class="loc${clsL==='crit'?' crit':''}" onclick="openLoc(${li})" style="${brkc?'outline:2px solid var(--brk);outline-offset:-2px':''}">
       <span class="pill ${clsL}">${clsL==='full'?'مكتمل':clsL==='low'?'ناقص':'حرِج'}</span>
       <div class="zone">${L.staff.length} مُسكّنة${offc?` · ${offc} راحة`:''}${brkc?` · <span style="color:var(--brk)">${brkc} بريك (مغطّى)</span>`:''}</div><div class="ln">${L.loc}</div>
       <div class="fill"><b style="color:${col}">${p}</b><span>/ ${L.req} المطلوب</span></div>

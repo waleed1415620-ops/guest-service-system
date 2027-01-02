@@ -1147,7 +1147,7 @@ function renderTaskDetail(){const t=CUR_TASK;if(!t)return;$('#tdTitle').textCont
   const meta=`<div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:12px;padding:12px;margin-bottom:14px">
     ${t.assignee_name?`<div><b style="color:var(--gold2)">المكلّف:</b> ${esc(t.assignee_name)}</div>`:''}
     <div style="display:flex;gap:18px;flex-wrap:wrap">${t.start_date?`<span><b style="color:var(--gold2)">البدء:</b> ${fmtD(t.start_date)}</span>`:''}${t.due_date?`<span style="${ov?'color:var(--abs);font-weight:800':''}"><b style="color:var(--gold2)">الانتهاء:</b> ${fmtD(t.due_date)}${ov?' — متأخرة':''}</span>`:''}</div>
-    ${t.assignee_phone?`<div style="color:var(--ok);font-size:11.5px">🔔 يصل المكلّف تذكير واتساب صباحاً ومساءً حتى إنجاز المهمة</div>`:''}
+    ${t.assignee_phone?`<div style="color:var(--ok);font-size:11.5px">🔔 يصل المكلّف تذكير واتساب صباحاً (8ص) وظهراً (1م) ومساءً (8م) حتى إنجاز المهمة</div>`:''}
   </div>`;
   const addBox=`<div style="border:1px solid var(--line2);border-radius:12px;padding:11px;margin-bottom:14px">
     <textarea id="tdComment" rows="2" placeholder="أضف ملاحظة أو تعليق…" style="width:100%;box-sizing:border-box;margin-bottom:9px;font-family:inherit"></textarea>

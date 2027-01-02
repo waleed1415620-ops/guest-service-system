@@ -246,6 +246,18 @@ button{font-family:inherit;cursor:pointer}
 .vtable td[dir=ltr]{font-variant-numeric:tabular-nums;letter-spacing:.5px;text-align:right}
 .sev{font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px}
 .sev.low{background:var(--wcb);color:var(--wc)}.sev.mid{background:var(--lateb);color:var(--late)}.sev.high{background:var(--absb);color:var(--abs)}
+.tpill{font-size:11px;font-weight:900;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.tpill.new{background:rgba(154,143,126,.16);color:#c9bda8}.tpill.in_progress{background:var(--gold-soft);color:var(--gold2)}.tpill.done{background:rgba(79,158,116,.16);color:var(--ok)}.tpill.overdue{background:var(--absb);color:var(--abs)}
+.tcard{border:1px solid var(--line2);border-radius:15px;padding:14px 15px;margin-bottom:11px;background:linear-gradient(160deg,var(--raise),var(--panel));cursor:pointer;transition:border-color .15s,transform .1s}
+.tcard:hover{border-color:rgba(216,180,90,.4);transform:translateY(-1px)}
+.tcard .trow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tmeta{font-size:11.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.titem{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:9px;background:rgba(255,255,255,.02)}
+.titem . th{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:5px}
+.tbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:4px 0 14px}
+.tbar button{padding:9px 6px;border-radius:11px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
+.tbar button.on{border-color:transparent}
+.tbar button.on.new{background:rgba(154,143,126,.2);color:#d8cdb8}.tbar button.on.in_progress{background:var(--gold-soft);color:var(--gold2);border-color:rgba(216,180,90,.5)}.tbar button.on.done{background:rgba(79,158,116,.16);color:var(--ok);border-color:rgba(79,158,116,.4)}
 /* Schedule */
 .sched{width:100%;border-collapse:collapse;font-size:13px}
 .sched th,.sched td{padding:11px;text-align:center;border:1px solid var(--line2)}
@@ -439,6 +451,25 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<div class="ov" id="ovTask"><div class="modal" style="width:min(560px,100%)">
+  <div class="mh"><h3 id="ovTaskTitle">مهمة جديدة</h3><button class="iconbtn" onclick="closeOv('ovTask')">✕</button></div>
+  <div class="mb">
+    <div class="fld"><label>اسم المهمة</label><input id="tkTitle" placeholder="مثال: تجهيز تقرير الوردية الأسبوعي"></div>
+    <div class="fld"><label>الشخص المكلّف</label><input id="tkAssignee" placeholder="اكتب الاسم (أو اسمك أنت)"></div>
+    <div class="fld"><label>جوال المكلّف <span style="color:var(--muted);font-weight:500">— للتذكيرات على الواتساب (اختياري)</span></label><input id="tkPhone" inputmode="numeric" placeholder="05xxxxxxxx"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">
+      <div class="fld"><label>تاريخ البدء</label><input id="tkStart" type="date"></div>
+      <div class="fld"><label>تاريخ الانتهاء</label><input id="tkDue" type="date"></div>
+    </div>
+    <button class="btn ok" style="width:100%" onclick="saveTask()">حفظ المهمة</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovTaskDetail"><div class="modal" style="width:min(620px,100%)">
+  <div class="mh"><h3 id="tdTitle">المهمة</h3><button class="iconbtn" onclick="closeOv('ovTaskDetail')">✕</button></div>
+  <div class="mb" id="tdBody" style="max-height:78vh;overflow-y:auto"></div>
+</div></div>
+
 <div class="ov" id="ovMove">
   <div class="modal">
     <div class="mh"><h3>نقل إلى موقع آخر</h3><button class="iconbtn" onclick="closeOv('ovMove')">✕</button></div>
@@ -569,6 +600,8 @@ function startRealtime(){try{sb.channel('gs-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'handovers'},()=>{if($('#v-report')&&$('#v-report').classList.contains('show'))RENDER.report();})
   .on('postgres_changes',{event:'*',schema:'public',table:'wa_messages'},()=>{if($('#v-messages')&&$('#v-messages').classList.contains('show'))RENDER.messages();})
   .on('postgres_changes',{event:'*',schema:'public',table:'wa_requests'},p=>{const nw=p&&p.new;if(p&&p.eventType==='INSERT'&&nw&&(nw.status==='pending'||['presence','crowd','suggestion','complaint'].includes(nw.type))){const urgent=nw.type==='crowd'||nw.type==='presence';playChime(urgent);try{const tn=(typeof WTYPE!=='undefined'&&WTYPE[nw.type])||nw.type;toast('🔔 طلب جديد: '+tn+' — '+staffName(nw),urgent?'abs':'wa');}catch(e){}}loadWAReqs().then(()=>{try{if($('#v-requests')&&$('#v-requests').classList.contains('show'))RENDER.requests();}catch(e){}try{updateBadges();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},()=>{loadTasks().then(()=>{try{if($('#v-tasks')&&$('#v-tasks').classList.contains('show'))RENDER.tasks();}catch(e){}});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'task_items'},p=>{const nw=p&&p.new;if(CUR_TASK&&nw&&String(nw.task_id)===String(CUR_TASK.id)&&$('#ovTaskDetail')&&$('#ovTaskDetail').classList.contains('show')){loadTaskItems(CUR_TASK.id).then(()=>{try{renderTaskDetail();}catch(e){}});}})
   .on('postgres_changes',{event:'*',schema:'public',table:'rounds'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'evaluations'},()=>{loadEvals().then(()=>{try{if($('#empBody'))fillEmp();}catch(e){}try{if($('#ovEmp').classList.contains('show'))openEmpCard(CUR_EMP);}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
   .on('postgres_changes',{event:'*',schema:'public',table:'round_visits'},()=>{loadRound().then(()=>{try{RENDER.dashboard();}catch(e){}try{if($('#ovLoc').classList.contains('show'))renderLocModal();}catch(e){}});})
@@ -609,6 +642,7 @@ const NAVS=[
   {id:'requests',t:'الطلبات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',badge:true},
   {id:'tracking',t:'التتبع المباشر',i:'<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'},
   {id:'report',t:'التقرير اليومي',i:'<path d="M9 2h6v4H9z"/><path d="M5 6h14v16H5z"/><path d="M9 12h6M9 16h4"/>'},
+  {id:'tasks',t:'المهام',i:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'},
   {id:'violations',t:'المخالفات',i:'<path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17v.5"/>'},
   {id:'users',t:'المستخدمون والصلاحيات',i:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',admin:true},
   {id:'messages',t:'المحادثات',i:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',admin:true},
@@ -1042,6 +1076,76 @@ RENDER.violations=()=>{
     <div class="card"><div class="ch"><h3>التفاصيل</h3></div><div class="cb" style="padding:4px;overflow-x:auto"><table class="vtable"><thead><tr><th>الموظفة</th><th>النوع</th><th>الدرجة</th><th>الملاحظة</th><th>الحالة</th><th>الإجراء المتخذ</th><th>التاريخ</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan=8 style="color:var(--muted);padding:16px">لا توجد مخالفات مسجّلة بعد.</td></tr>'}</tbody></table></div></div>`;
 };
 function fmtAt(ts){if(!ts)return '';const d=new Date(ts);const sameDay=d.toDateString()===new Date().toDateString();let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;const t=h+':'+pad(d.getMinutes())+' '+ap;return sameDay?('اليوم '+t):(d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+t);}
+/* ============ المهام ============ */
+let TASKS=[],TITEMS=[],CUR_TASK=null;
+const TSTAT={new:'لم تبدأ',in_progress:'قيد التنفيذ',done:'مكتملة'};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function fmtD(d){if(!d)return'';const p=String(d).slice(0,10).split('-');return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):d;}
+function taskOverdue(t){return t.status!=='done'&&t.due_date&&String(t.due_date).slice(0,10)<todayStr();}
+async function loadTasks(){try{const r=await sb.from('tasks').select('*').order('created_at',{ascending:false});TASKS=r.data||[];}catch(e){TASKS=[];}}
+RENDER.tasks=()=>{
+  const v=$('#v-tasks');if(!v)return;
+  const _now=Date.now();if(_now-(window._tkLast||0)>2500){window._tkLast=_now;loadTasks().then(()=>{try{if(v.classList.contains('show'))RENDER.tasks();}catch(e){}});}
+  const open=TASKS.filter(t=>t.status!=='done'),done=TASKS.filter(t=>t.status==='done');
+  const card=t=>{const ov=taskOverdue(t);const pc=ov?'overdue':t.status;const pl=ov?'متأخرة':(TSTAT[t.status]||t.status);
+    return `<div class="tcard" onclick="openTaskDetail('${t.id}')">
+      <div class="trow"><div style="flex:1;min-width:150px;font-weight:800;font-size:14.5px">${esc(t.title)}</div><span class="tpill ${pc}">${pl}</span></div>
+      <div class="tmeta">${t.assignee_name?`<span>👤 ${esc(t.assignee_name)}</span>`:''}${t.start_date?`<span>▶ ${fmtD(t.start_date)}</span>`:''}${t.due_date?`<span${ov?' style=\'color:var(--abs)\'':''}>⏳ ${fmtD(t.due_date)}</span>`:''}${t.assignee_phone?'<span style=\'color:var(--ok)\'>🔔 تذكير واتساب</span>':''}</div>
+    </div>`;};
+  v.innerHTML=`<div class="ch" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px"><h2 style="margin:0">المهام</h2><button class="btn ok" style="flex:none;padding:9px 16px" onclick="openNewTask()">+ مهمة جديدة</button></div>`
+    +(TASKS.length?'':'<div style="color:var(--muted);text-align:center;padding:44px 0">لا توجد مهام بعد — أضف أول مهمة بالزر بالأعلى</div>')
+    +(open.length?`<div style="font-size:12px;color:var(--gold2);font-weight:800;margin:4px 0 11px">الجارية (${open.length})</div>`+open.map(card).join(''):'')
+    +(done.length?`<div style="font-size:12px;color:var(--muted);font-weight:800;margin:20px 0 11px">المكتملة (${done.length})</div>`+done.map(card).join(''):'');
+};
+function openNewTask(){CUR_TASK=null;$('#ovTaskTitle').textContent='مهمة جديدة';$('#tkTitle').value='';$('#tkAssignee').value=(document.querySelector('#btnProfile .n')||{}).textContent||'';$('#tkPhone').value='';$('#tkStart').value=todayStr();$('#tkDue').value='';openOv('ovTask');}
+async function saveTask(){const title=$('#tkTitle').value.trim();if(!title){toast('اكتب اسم المهمة','abs');return;}
+  const assignee=$('#tkAssignee').value.trim();const phRaw=$('#tkPhone').value.trim();const ph=phRaw?digits(normPhone(phRaw)):'';
+  const start=$('#tkStart').value||null,due=$('#tkDue').value||null;
+  const me=(document.querySelector('#btnProfile .n')||{}).textContent||'';
+  const row={title,assignee_name:assignee||null,assignee_phone:ph?('966'+ph):null,start_date:start,due_date:due,status:'new',created_by:me};
+  const r=await sb.from('tasks').insert(row).select().single();
+  if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}
+  closeOv('ovTask');await loadTasks();RENDER.tasks();toast('تم إنشاء المهمة ✓','ok');}
+async function openTaskDetail(id){CUR_TASK=TASKS.find(t=>String(t.id)===String(id));if(!CUR_TASK){await loadTasks();CUR_TASK=TASKS.find(t=>String(t.id)===String(id));}if(!CUR_TASK)return;TITEMS=[];openOv('ovTaskDetail');renderTaskDetail();await loadTaskItems(id);renderTaskDetail();}
+async function loadTaskItems(id){try{const r=await sb.from('task_items').select('*').eq('task_id',id).order('created_at',{ascending:true});TITEMS=r.data||[];}catch(e){TITEMS=[];}}
+function renderTaskDetail(){const t=CUR_TASK;if(!t)return;$('#tdTitle').textContent=t.title;
+  const statusBar=`<div class="tbar">${['new','in_progress','done'].map(s=>`<button class="${t.status===s?'on '+s:''}" onclick="setTaskStatus('${s}')">${TSTAT[s]}</button>`).join('')}</div>`;
+  const ov=taskOverdue(t);
+  const meta=`<div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:12px;padding:12px;margin-bottom:14px">
+    ${t.assignee_name?`<div><b style="color:var(--gold2)">المكلّف:</b> ${esc(t.assignee_name)}</div>`:''}
+    <div style="display:flex;gap:18px;flex-wrap:wrap">${t.start_date?`<span><b style="color:var(--gold2)">البدء:</b> ${fmtD(t.start_date)}</span>`:''}${t.due_date?`<span style="${ov?'color:var(--abs);font-weight:800':''}"><b style="color:var(--gold2)">الانتهاء:</b> ${fmtD(t.due_date)}${ov?' — متأخرة':''}</span>`:''}</div>
+    ${t.assignee_phone?`<div style="color:var(--ok);font-size:11.5px">🔔 يصل المكلّف تذكير واتساب صباحاً ومساءً حتى إنجاز المهمة</div>`:''}
+  </div>`;
+  const addBox=`<div style="border:1px solid var(--line2);border-radius:12px;padding:11px;margin-bottom:14px">
+    <textarea id="tdComment" rows="2" placeholder="أضف ملاحظة أو تعليق…" style="width:100%;box-sizing:border-box;margin-bottom:9px;font-family:inherit"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="btn no" style="flex:1;justify-content:center;cursor:pointer;display:flex;min-width:100px">📷 صورة<input type="file" accept="image/*" capture="environment" style="display:none" onchange="onTaskAttach(this,'photo')"></label>
+      <label class="btn no" style="flex:1;justify-content:center;cursor:pointer;display:flex;min-width:100px">📎 ملف<input type="file" style="display:none" onchange="onTaskAttach(this,'file')"></label>
+      <button class="btn ok" style="flex:1;min-width:100px" onclick="addTaskComment()">إضافة</button>
+    </div>
+  </div>`;
+  const items=TITEMS.length?TITEMS.map(it=>{
+    const when=fmtAt(it.created_at),who=esc(it.author||'');let body='';
+    if(it.kind==='photo')body=`<img src="${it.content}" style="max-width:100%;max-height:230px;border-radius:10px;border:1px solid var(--line2);cursor:zoom-in;display:block" onclick="showPhoto(this.src)">`;
+    else if(it.kind==='file')body=`<a href="${it.content}" download="${esc(it.fname||'ملف')}" style="color:var(--gold2);font-weight:700;font-size:13px;text-decoration:none">📎 ${esc(it.fname||'ملف')}</a>`;
+    else body=`<div style="font-size:13px;line-height:1.75;white-space:pre-wrap">${esc(it.content)}</div>`;
+    const icon=it.kind==='photo'?'📷':it.kind==='file'?'📎':'📝';
+    return `<div class="titem"><div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:6px"><span>${icon} ${who}</span><span style="margin-right:auto">${when}</span></div>${body}</div>`;
+  }).join(''):'<div style="color:var(--muted);font-size:12.5px;text-align:center;padding:14px 0">لا توجد ملاحظات أو مرفقات بعد</div>';
+  const delBtn=(CURRENT_ROLE==='admin')?`<button class="btn no" style="width:100%;margin-top:8px;border-color:rgba(216,107,107,.4);color:var(--abs)" onclick="deleteTask('${t.id}')">حذف المهمة</button>`:'';
+  $('#tdBody').innerHTML=statusBar+meta+addBox+`<div style="font-size:12px;color:var(--gold2);font-weight:800;margin:0 0 10px">السجل والمرفقات</div>`+items+delBtn;
+}
+async function setTaskStatus(s){if(!CUR_TASK)return;const prev=CUR_TASK.status;CUR_TASK.status=s;renderTaskDetail();const r=await sb.from('tasks').update({status:s}).eq('id',CUR_TASK.id);if(r.error){CUR_TASK.status=prev;renderTaskDetail();toast('تعذّر التحديث','abs');return;}const i=TASKS.findIndex(t=>t.id===CUR_TASK.id);if(i>=0)TASKS[i].status=s;try{if($('#v-tasks')&&$('#v-tasks').classList.contains('show'))RENDER.tasks();}catch(e){}toast('تم تحديث الحالة → '+TSTAT[s],'ok');}
+function _compressImg(f,max,q){return new Promise(res=>{const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(w>h&&w>max){h=Math.round(h*max/w);w=max;}else if(h>=w&&h>max){w=Math.round(w*max/h);h=max;}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);res(c.toDataURL('image/jpeg',q));};img.src=rd.result;};rd.readAsDataURL(f);});}
+function _fileToDataURL(f){return new Promise(res=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.readAsDataURL(f);});}
+async function onTaskAttach(inp,kind){const f=inp.files&&inp.files[0];if(!f||!CUR_TASK)return;const me=(document.querySelector('#btnProfile .n')||{}).textContent||'';
+  if(kind==='photo'){const d=await _compressImg(f,1200,0.6);await addTaskItem({kind:'photo',content:d,fname:f.name,author:me});}
+  else{if(f.size>4*1024*1024){toast('حجم الملف كبير — الحد 4 ميجابايت','abs');inp.value='';return;}const d=await _fileToDataURL(f);await addTaskItem({kind:'file',content:d,fname:f.name,author:me});}
+  inp.value='';}
+async function addTaskComment(){if(!CUR_TASK)return;const el=$('#tdComment');const txt=(el&&el.value||'').trim();if(!txt){toast('اكتب ملاحظة أولاً','abs');return;}const me=(document.querySelector('#btnProfile .n')||{}).textContent||'';await addTaskItem({kind:'note',content:txt,author:me});if(el)el.value='';}
+async function addTaskItem(obj){const r=await sb.from('task_items').insert(Object.assign({task_id:CUR_TASK.id},obj)).select().single();if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}TITEMS.push(r.data);renderTaskDetail();toast('تمت الإضافة ✓','ok');}
+async function deleteTask(id){if(!confirm('حذف هذه المهمة وكل سجلها؟ لا يمكن التراجع.'))return;try{await sb.from('task_items').delete().eq('task_id',id);}catch(e){}const r=await sb.from('tasks').delete().eq('id',id);if(r.error){toast('تعذّر الحذف','abs');return;}closeOv('ovTaskDetail');await loadTasks();RENDER.tasks();toast('تم حذف المهمة','ok');}
+
 async function loadVIOL(){try{const r=await sb.from('violations').select('*').order('created_at',{ascending:false});VIOL=(r.data||[]).map(x=>({id:x.id,emp:x.emp_name,loc:'',type:x.type,sev:x.severity||'low',note:x.note||'—',at:fmtAt(x.created_at),ts:x.created_at,status:x.status||'open',action:x.action||'',ack:!!x.acknowledged_at,ackName:x.ack_name||'',photo:x.photo||''}));}catch(e){}}
 let VIOL_PHOTO='';
 function onViolPhoto(inp){const f=inp.files&&inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const max=1200;let w=img.width,h=img.height;if(w>h&&w>max){h=Math.round(h*max/w);w=max;}else if(h>=w&&h>max){w=Math.round(w*max/h);h=max;}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);VIOL_PHOTO=c.toDataURL('image/jpeg',0.6);const pv=$('#vPhotoPrev');if(pv)pv.innerHTML='<div style="position:relative;display:inline-block"><img src="'+VIOL_PHOTO+'" style="max-width:100%;max-height:180px;border-radius:11px;border:1px solid var(--line2);display:block"><button type="button" onclick="clearViolPhoto()" style="position:absolute;top:6px;left:6px;background:rgba(0,0,0,.65);color:#fff;border:none;border-radius:999px;width:28px;height:28px;font-weight:900;cursor:pointer">✕</button></div>';};img.src=rd.result;};rd.readAsDataURL(f);}
@@ -1440,6 +1544,7 @@ async function startApp(){
   try{await loadVIOL();}catch(e){}
   try{await loadSettings();}catch(e){}
   try{await loadWAReqs();}catch(e){}
+  try{await loadTasks();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();try{await loadRound();}catch(e){}try{await loadEvals();}catch(e){}LIVE_ON=true;go('dashboard');startRealtime();wireAutoUpdate();

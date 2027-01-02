@@ -49,6 +49,7 @@ button{font-family:inherit;cursor:pointer}
 ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:rgba(216,180,90,.18);border-radius:9px}
 .gold-txt{background:linear-gradient(100deg,var(--gold2),var(--gold) 50%,var(--gold-deep));-webkit-background-clip:text;background-clip:text;color:transparent}
 .app{display:grid;grid-template-columns:96px 1fr;grid-template-rows:66px 1fr;height:100vh;min-height:100vh}
+.sbcover{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#120e08;z-index:60;pointer-events:none}
 /* Top bar */
 .top{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:5;
   background:linear-gradient(180deg,#191510,#120e08);
@@ -306,8 +307,8 @@ button{font-family:inherit;cursor:pointer}
   .modal{width:100%;max-height:92dvh;overflow-y:auto}.modal .mb{padding:15px}
   table{font-size:12px}
   .capbar{flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;gap:9px;padding:13px}
-  .capbar .fsel{display:grid;grid-template-columns:68px 1fr;align-items:center;width:100%;gap:10px}
-  .capbar .fsel select,.capbar .fsel input{width:100%;min-width:0;box-sizing:border-box}
+  .capbar .fsel{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;width:100%;gap:10px;max-width:100%;overflow:hidden}
+  .capbar .fsel select,.capbar .fsel input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
   .capbar>.btn,.capbar>label.btn{width:100%;box-sizing:border-box;justify-content:center}
   .capbar>input{width:100%;box-sizing:border-box}
   .capbar .seg,.capbar>.seg{width:100%}
@@ -343,6 +344,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
+<div class="sbcover"></div>
 <style>.spin{width:40px;height:40px;border:3px solid rgba(216,180,90,.2);border-top-color:#f0d388;border-radius:50%;animation:gspin 1s linear infinite;margin:0 auto}@keyframes gspin{to{transform:rotate(360deg)}}</style>
 <div id="bootLoader" style="position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:radial-gradient(1200px 700px at 50% -10%,rgba(216,180,90,.10),transparent 60%),linear-gradient(160deg,#14110c,#0b0905)"><div style="text-align:center"><div class="spin"></div><div style="color:#7d968c;margin-top:15px;font-weight:700">جارٍ تحميل نظام خدمة الضيف…</div></div></div>
 <div id="loginWrap" class="loginWrap" style="display:none">

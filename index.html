@@ -301,6 +301,13 @@ button{font-family:inherit;cursor:pointer}
   .ov{padding:10px}
   .modal{width:100%;max-height:92dvh;overflow-y:auto}.modal .mb{padding:15px}
   table{font-size:12px}
+  .capbar{flex-direction:column;align-items:stretch;gap:9px;padding:13px}
+  .capbar .fsel{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px}
+  .capbar .fsel select,.capbar .fsel input{flex:1;min-width:0;width:auto}
+  .capbar>.btn,.capbar>label.btn{width:100%;box-sizing:border-box;justify-content:center}
+  .capbar>input{width:100%;box-sizing:border-box}
+  .capbar .seg,.capbar>.seg{width:100%}
+  .seg{gap:7px}
 }
 
 
@@ -831,7 +838,7 @@ RENDER.requests=async()=>{
       <button class="btn no" onclick="waReject('${r.id}')">رفض</button></div></div>`;}).join(''):'<p style="color:var(--muted);padding:10px">لا توجد طلبات معلّقة الآن ✦</p>';
   const waRecent=WAREQS.filter(r=>r.status==='approved'||r.status==='rejected'||['presence','crowd','suggestion','complaint'].includes(r.type)).slice(0,6);
   const done=waRecent.length?waRecent.map(r=>{const alert=['presence','crowd','suggestion','complaint'].includes(r.type);const ok=r.status==='approved';const urg=r.type==='crowd'||r.type==='presence';const bg=alert?(urg?'var(--lateb)':'var(--okb)'):(ok?'var(--okb)':'var(--absb)');const col=alert?(urg?'var(--late)':'var(--ok)'):(ok?'var(--ok)':'var(--abs)');const ic=alert?'M12 2 2 20h20z':(ok?'M20 6 9 17l-5-5':'M18 6 6 18M6 6l12 12');const txt=alert?(r.body?r.body.replace(/</g,'&lt;'):'بلاغ جديد'):(ok?'تمت الموافقة — أُرسل واتساب':'تم الرفض — أُرسل واتساب');return `<div class="alert"><div class="ab" style="background:${bg};color:${col}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${ic}"/></svg></div><div><div class="at">${staffName(r)} · ${WTYPE[r.type]||r.type}</div><div class="as">${txt}</div></div></div>`;}).join(''):'<p style="color:var(--muted)">—</p>';
-  $('#v-requests').innerHTML=`<div class="vhead"><div><h2>الطلبات <span class="demo">واتساب · بريك · دورات · استئذان</span></h2><p>طلبات الموظفات عبر واتساب تظهر هنا — توافق أو ترفض والرد يرجع لهن فورًا</p></div></div>
+  $('#v-requests').innerHTML=`<div class="vhead"><div><h2>الطلبات</h2></div></div>
     <div class="capbar"><div><b style="font-size:21px;color:${full?'var(--abs)':'var(--gold2)'}">${out}</b> <span style="color:var(--muted)">/</span> <b>${max}</b> <span style="color:var(--muted);font-size:13px">خارج المواقع الآن</span></div>
       <div class="cg"><i style="width:${pc}%"></i></div>
       <div style="font-size:12.5px;color:${full?'var(--abs)':'var(--muted)'};font-weight:800">${full?'⛔ وصلنا الحد — لازم ترجع وحدة قبل ما تطلع الثانية':'الالتزام مضبوط'}</div></div>

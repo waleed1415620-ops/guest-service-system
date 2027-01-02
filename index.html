@@ -917,11 +917,11 @@ function drawReport(){
       <div style="display:flex;gap:9px;margin-top:10px"><button class="btn no" style="flex:none" onclick="clearSig()">مسح التوقيع</button><button class="btn ok" style="flex:1" ${(canSubmit&&allDone)?'':'disabled'} onclick="submitReport()">إغلاق ورفع التقرير</button></div>
       ${!canSubmit?'<p style="font-size:12px;color:var(--late);margin-top:10px;font-weight:700">⚠ الإغلاق للمشرف أو المساعد فقط</p>':(allDone?'':'<p style="font-size:12px;color:var(--late);margin-top:10px;font-weight:700">⚠ أكمل قائمة التحقق أولاً</p>')}
     </div></div>`;
-  const closedBox=`<div class="card"><div class="ch"><h3>التقرير المرفوع</h3></div><div class="cb">
+  const closedBox=DREPORT?`<div class="card"><div class="ch"><h3>التقرير المرفوع</h3></div><div class="cb">
       <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">رفعه: <b style="color:var(--text)">${DREPORT.supervisor||'—'}</b> · ${DREPORT.closed_at?fmtAt(DREPORT.closed_at):''}</div>
       <div style="background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:10px;padding:11px;line-height:1.8;font-size:13px;margin-bottom:12px"><b style="color:var(--gold2)">أبرز ما صار:</b> ${DREPORT.highlights||'—'}</div>
       ${DREPORT.signature?`<div style="font-size:11.5px;color:var(--muted);margin-bottom:5px">التوقيع:</div><img src="${DREPORT.signature}" style="max-width:240px;background:#1a1610;border:1px solid var(--line2);border-radius:10px">`:''}
-    </div></div>`;
+    </div></div>`:'';
   const nextShift=curShift()%3+1;
   const pend=HANDOVERS.filter(h=>h.status==='pending');
   const hoForm=`<div class="fld" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px">

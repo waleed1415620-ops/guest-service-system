@@ -455,8 +455,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="mh"><h3 id="ovTaskTitle">مهمة جديدة</h3><button class="iconbtn" onclick="closeOv('ovTask')">✕</button></div>
   <div class="mb">
     <div class="fld"><label>اسم المهمة</label><input id="tkTitle" placeholder="مثال: تجهيز تقرير الوردية الأسبوعي"></div>
-    <div class="fld"><label>الشخص المكلّف</label><input id="tkAssignee" placeholder="اكتب الاسم (أو اسمك أنت)"></div>
-    <div class="fld"><label>جوال المكلّف <span style="color:var(--muted);font-weight:500">— للتذكيرات على الواتساب (اختياري)</span></label><input id="tkPhone" inputmode="numeric" placeholder="05xxxxxxxx"></div>
+    <div class="fld"><label>الشخص المكلّف</label><select id="tkAssignee" onchange="onAssigneeChange()" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:13px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-size:14px;font-family:inherit"></select><div id="tkPhoneHint" style="font-size:11.5px;margin-top:8px"></div></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">
       <div class="fld"><label>تاريخ البدء</label><input id="tkStart" type="date"></div>
       <div class="fld"><label>تاريخ الانتهاء</label><input id="tkDue" type="date"></div>
@@ -1122,15 +1121,24 @@ RENDER.tasks=()=>{
     +(open.length?`<div style="font-size:12px;color:var(--gold2);font-weight:800;margin:4px 0 11px">الجارية (${open.length})</div>`+open.map(card).join(''):'')
     +(done.length?`<div style="font-size:12px;color:var(--muted);font-weight:800;margin:20px 0 11px">المكتملة (${done.length})</div>`+done.map(card).join(''):'');
 };
-function openNewTask(){CUR_TASK=null;$('#ovTaskTitle').textContent='مهمة جديدة';$('#tkTitle').value='';$('#tkAssignee').value=(document.querySelector('#btnProfile .n')||{}).textContent||'';$('#tkPhone').value='';$('#tkStart').value=todayStr();$('#tkDue').value='';openOv('ovTask');}
+let PROFILES=[];
+async function loadProfiles(){try{const r=await sb.from('profiles').select('id,name,role,phone').order('name');PROFILES=(r.data||[]).filter(p=>p.name);}catch(e){PROFILES=[];}}
+function fillAssigneeSelect(selName){const sel=$('#tkAssignee');if(!sel)return;if(!PROFILES.length){sel.innerHTML='<option value="">لا يوجد مستخدمون — أضِفهم في «المستخدمون»</option>';$('#tkPhoneHint').textContent='';return;}
+  sel.innerHTML=PROFILES.map(p=>`<option value="${p.id}">${esc(p.name)}${p.role?(' · '+((typeof ROLEAR!=='undefined'&&ROLEAR[p.role])||p.role)):''}</option>`).join('');
+  const me=(document.querySelector('#btnProfile .n')||{}).textContent||'';const want=selName||me;const hit=PROFILES.find(p=>p.name===want);if(hit)sel.value=hit.id;onAssigneeChange();}
+function onAssigneeChange(){const sel=$('#tkAssignee'),h=$('#tkPhoneHint');if(!sel||!h)return;const p=PROFILES.find(x=>x.id===sel.value);if(!p){h.textContent='';return;}
+  if(p.phone){const loc=digits(normPhone(p.phone));if(loc){h.innerHTML=`🔔 تصل التذكيرات تلقائياً على الواتساب: <span dir="ltr">+966 ${loc}</span>`;h.style.color='var(--ok)';}else{h.innerHTML='⚠️ الرقم المسجّل غير صالح — لن تُرسل تذكيرات';h.style.color='var(--late)';}}
+  else{h.innerHTML='⚠️ لا يوجد رقم مسجّل لهذا المستخدم — أضِف رقمه في «المستخدمون» لتصل التذكيرات';h.style.color='var(--late)';}}
+async function openNewTask(){CUR_TASK=null;$('#ovTaskTitle').textContent='مهمة جديدة';$('#tkTitle').value='';$('#tkStart').value=todayStr();$('#tkDue').value='';openOv('ovTask');await loadProfiles();fillAssigneeSelect();}
 async function saveTask(){const title=$('#tkTitle').value.trim();if(!title){toast('اكتب اسم المهمة','abs');return;}
-  const assignee=$('#tkAssignee').value.trim();const phRaw=$('#tkPhone').value.trim();const ph=phRaw?digits(normPhone(phRaw)):'';
+  const sel=$('#tkAssignee');const p=PROFILES.find(x=>x.id===(sel&&sel.value));if(!p){toast('اختر الشخص المكلّف','abs');return;}
+  const loc=p.phone?digits(normPhone(p.phone)):'';
   const start=$('#tkStart').value||null,due=$('#tkDue').value||null;
   const me=(document.querySelector('#btnProfile .n')||{}).textContent||'';
-  const row={title,assignee_name:assignee||null,assignee_phone:ph?('966'+ph):null,start_date:start,due_date:due,status:'new',created_by:me};
+  const row={title,assignee_name:p.name,assignee_phone:loc?('966'+loc):null,start_date:start,due_date:due,status:'new',created_by:me};
   const r=await sb.from('tasks').insert(row).select().single();
   if(r.error){toast('تعذّر الحفظ: '+r.error.message,'abs');return;}
-  closeOv('ovTask');await loadTasks();RENDER.tasks();toast('تم إنشاء المهمة ✓','ok');}
+  closeOv('ovTask');await loadTasks();RENDER.tasks();toast('تم إنشاء المهمة ✓'+(loc?'':' (بدون رقم — لن تُرسل تذكيرات)'),loc?'ok':'late');}
 async function openTaskDetail(id){CUR_TASK=TASKS.find(t=>String(t.id)===String(id));if(!CUR_TASK){await loadTasks();CUR_TASK=TASKS.find(t=>String(t.id)===String(id));}if(!CUR_TASK)return;TITEMS=[];openOv('ovTaskDetail');renderTaskDetail();await loadTaskItems(id);renderTaskDetail();}
 async function loadTaskItems(id){try{const r=await sb.from('task_items').select('*').eq('task_id',id).order('created_at',{ascending:true});TITEMS=r.data||[];}catch(e){TITEMS=[];}}
 function renderTaskDetail(){const t=CUR_TASK;if(!t)return;$('#tdTitle').textContent=t.title;
@@ -1570,6 +1578,7 @@ async function startApp(){
   try{await loadSettings();}catch(e){}
   try{await loadWAReqs();}catch(e){}
   try{await loadTasks();}catch(e){}
+  try{await loadProfiles();}catch(e){}
   document.getElementById('loginWrap').style.display='none';
   {const _bl=document.getElementById('bootLoader'); if(_bl)_bl.style.display='none';}
   WK=autoWeek();SCHSH=curShift();SSHIFT=curShift();seedReqs();renderNav();tick();setInterval(tick,1000);updateBadges();await loadLive();try{await loadRound();}catch(e){}try{await loadEvals();}catch(e){}LIVE_ON=true;go('dashboard');startRealtime();wireAutoUpdate();

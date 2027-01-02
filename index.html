@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="1798884971">
+<meta name="app-build" content="1798885282">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -559,7 +559,7 @@ const STAT={};
 let OUTAT={};
 let REQS=[], VIOL=[];
 let VFType='all', VFFrom='', VFTo='', VPERIOD='all'; let _vLast=0;
-let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,soundOn:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
+let SETTINGS={dur:30,wcDur:30,maxBreaks:2,maxWC:2,max:4,floaters:2,lateGrace:5,absenceAfter:45,alertShortage:true,soundOn:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
 let CHK=[null,null,null],CHKNOTE=['','',''],ACC={};let SIGN=[false,false];
 
 const STATMAP={ok:['موجودة','c-ok'],brk:['بريك','c-brk'],wc:['دورات','c-wc'],exc:['استئذان','c-exc'],abs:['غياب','c-abs'],late:['تأخير','c-late'],off:['راحة','c-off']};
@@ -665,9 +665,10 @@ function buildAlerts(F,wk,cs,out,abs,late,info){
   const todayReqs=wr.filter(r=>r.created_at&&new Date(r.created_at)>=t0);
   // زحام / موقع يحتاج انتباه (آخر 90 دقيقة)
   todayReqs.filter(r=>(r.type==='crowd'||r.type==='presence')&&_agoMin(r.created_at)<=90).slice(0,3).forEach(r=>{const nm=staffName(r);const loc=r.loc||((findStaffSlot(nm)||{}).loc)||'';A.push({b:'var(--absb)',c:'var(--abs)',i:'fire',t:`بلاغ زحام${loc?' في '+loc:''} — يحتاج دعم فوري`,s:`من ${nm} · قبل ${_agoMin(r.created_at)} د · وفّري بديلاً أو انقلي تغطية للموقع`});});
-  // موظفة تطلب كثيراً اليوم
-  const cnt={};todayReqs.filter(r=>['break','wc','leave'].includes(r.type)).forEach(r=>{const nm=staffName(r);cnt[nm]=(cnt[nm]||0)+1;});
-  Object.entries(cnt).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([nm,n])=>A.push({b:'var(--lateb)',c:'var(--late)',i:'repeat',t:`${nm} طلبت ${n} مرات اليوم`,s:'بريك/دورة مياه/استئذان — راجعي مدى الالتزام بإنصاف'}));
+  // موظفة تجاوزت الحد اليومي للبريك أو الدورات
+  const bc={},wcc={};todayReqs.forEach(r=>{const nm=staffName(r);if(r.type==='break')bc[nm]=(bc[nm]||0)+1;else if(r.type==='wc')wcc[nm]=(wcc[nm]||0)+1;});
+  const mB=SETTINGS.maxBreaks||2,mW=SETTINGS.maxWC||2;const nset=new Set([...Object.keys(bc),...Object.keys(wcc)]);
+  [...nset].map(nm=>({nm,b:bc[nm]||0,w:wcc[nm]||0})).filter(x=>x.b>mB||x.w>mW).slice(0,3).forEach(x=>{const p=[];if(x.b>mB)p.push(`${x.b} بريك (الحد ${mB})`);if(x.w>mW)p.push(`${x.w} دورة (الحد ${mW})`);A.push({b:'var(--lateb)',c:'var(--late)',i:'repeat',t:`${x.nm} تجاوزت الحد اليومي`,s:p.join(' · ')+' — راجعي التزامها بإنصاف'});});
   // تأخّر عن الرجوع الآن
   try{outNow().filter(o=>o.ret&&new Date()>o.ret).slice(0,3).forEach(o=>{const lateMin=Math.round((Date.now()-o.ret.getTime())/60000);A.push({b:'var(--absb)',c:'var(--abs)',i:'clock',t:`${o.name} تأخّرت عن الرجوع ${lateMin} د`,s:`${o.loc} · تجاوزت المدة المسموحة — تابعيها`});});}catch(e){}
   // توزيع تغطية غير عادل
@@ -876,7 +877,7 @@ function addStaffMap(){const ph=digits(normPhone((($('#smPhone')||{}).value||'')
 function delStaffMap(ph){if(SETTINGS.waStaffMap){delete SETTINGS.waStaffMap[ph];saveSettings();RENDER.messages();toast('تم حذف الربط','ok');}}
 let WAREQS=[];
 async function loadWAReqs(){try{const r=await sb.from('wa_requests').select('*').order('created_at',{ascending:false}).limit(60);WAREQS=r.data||[];}catch(e){WAREQS=[];}}
-function waDurFor(t){const d=SETTINGS.waDur||{};return d[t]||(t==='break'?45:t==='wc'?30:t==='leave'?30:30);}
+function waDurFor(t){if(t==='break')return SETTINGS.dur||30;if(t==='wc')return SETTINGS.wcDur||30;if(t==='leave')return(SETTINGS.waDur&&SETTINGS.waDur.leave)||30;return 30;}
 async function waApprove(id){const r=WAREQS.find(x=>x.id===id);if(!r)return;const nm=staffName(r);const slot=findStaffSlot(nm);const durMin=waDurFor(r.type);const me=(document.querySelector('#btnProfile .n')||{}).textContent||'المشرف';
   try{const dr=await sb.functions.invoke('wa-decide',{body:{id,status:'approved',loc:slot?slot.loc:'',approved_by:me,approver_role:CURRENT_ROLE,dur_min:durMin}});if(!(dr.data&&dr.data.ok)){toast('تعذّر تحديث الطلب — حاول مرة أخرى','abs');return;}}catch(e){toast('تعذّر تحديث الطلب','abs');return;}
   const tAr=WTYPE[r.type]||r.type;
@@ -1259,45 +1260,26 @@ async function saveSettings(){const r=await sb.from('app_settings').update({data
 RENDER.settings=()=>{
   const seg=(id,vals,cur)=>`<div class="seg" id="${id}">${vals.map(v=>`<button data-v="${v}" class="${cur===v?'on':''}">${v}</button>`).join('')}</div>`;
   const tog=(id,on)=>`<div class="seg" id="${id}"><button data-v="1" class="${on?'on':''}">مُفعّل</button><button data-v="0" class="${!on?'on':''}">مُعطّل</button></div>`;
-  $('#v-settings').innerHTML=`<div class="vhead"><div><h2>الإعدادات</h2><p>مركز التحكم بسياسات النظام — البريك، الدورات، الحضور، والتنبيهات · تُحفظ لكل النظام</p></div></div>
+  $('#v-settings').innerHTML=`<div class="vhead"><div><h2>الإعدادات</h2><p>سياسات البريك ودورات المياه والتنبيهات · تُحفظ لكل النظام</p></div></div>
     <div class="grid2">
       <div class="card"><div class="ch"><h3>سياسة البريك والدورات</h3></div><div class="cb">
         <div class="fld"><label>مدة البريك المسموحة (دقيقة)</label>${seg('s_dur',[15,30,45,60],SETTINGS.dur)}</div>
-        <div class="fld"><label>مدة الدورة / التدريب (دقيقة)</label>${seg('s_course',[30,45,60,90],SETTINGS.courseDur)}</div>
-        <div class="fld"><label>الحد الأقصى للخارجات في نفس الوقت</label>${seg('s_max',[2,3,4,5],SETTINGS.max)}</div>
+        <div class="fld"><label>مدة الذهاب للدورات (دقيقة)</label>${seg('s_wc',[15,30,45,60],SETTINGS.wcDur||30)}</div>
+        <div class="fld"><label>الحد الأقصى لعدد البريكات لكل موظفة (باليوم)</label>${seg('s_mbrk',[1,2,3,4,5],SETTINGS.maxBreaks||2)}</div>
+        <div class="fld"><label>الحد الأقصى للذهاب للدورات لكل موظفة (باليوم)</label>${seg('s_mwc',[1,2,3,4,5],SETTINGS.maxWC||2)}</div>
         <div class="fld"><label>عدد الغطاء (ريليف) لكل وردية</label>${seg('s_fl',[1,2,3],SETTINGS.floaters)}</div>
-      </div></div>
-      <div class="card"><div class="ch"><h3>⏱️ مدد طلبات الواتساب والتنبيهات</h3></div><div class="cb">
-        <div class="fld"><label>مدة البريك (دقيقة)</label>${seg('wd_break',[30,45,60,90],waDurFor('break'))}</div>
-        <div class="fld"><label>مدة دورة المياه (دقيقة)</label>${seg('wd_wc',[10,15,20,30],waDurFor('wc'))}</div>
-        <div class="fld"><label>مدة الاستئذان (دقيقة)</label>${seg('wd_leave',[15,30,45,60],waDurFor('leave'))}</div>
-        <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px">عند الموافقة يصل الموظفة تنبيه بعدم تجاوز هذه المدة، وقبل انتهائها بـ10 دقائق تذكير، وبعد تجاوزها بـ10 دقائق يسألها البوت «هل أنتِ في موقعك؟».</div>
-        <button class="btn ok" style="width:100%;margin-top:8px" onclick="saveSettings()">حفظ المدد</button>
-      </div></div>
-      <div class="card"><div class="ch"><h3>الحضور والالتزام</h3></div><div class="cb">
-        <div class="fld"><label>مهلة التأخير المسموحة قبل احتسابه تأخيراً (دقيقة)</label>${seg('s_late',[5,10,15,20],SETTINGS.lateGrace)}</div>
-        <div class="fld"><label>يُحتسب غياباً بعد (دقيقة) من بداية الوردية</label>${seg('s_abs',[30,45,60,90],SETTINGS.absenceAfter)}</div>
-        <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px">تُستخدم هذه القيم كسياسة معتمدة عند مراجعة كشف الحضور والانصراف.</div>
+        <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveSettings()">حفظ السياسة</button>
       </div></div>
       <div class="card"><div class="ch"><h3>الأتمتة والتنبيهات</h3></div><div class="cb">
-        <div class="fld"><label>التدوير التلقائي للمواقع</label>${tog('s_rot',SETTINGS.autoRotate!==false)}</div>
         <div class="fld"><label>تنبيه فوري عند نقص التغطية</label>${tog('s_alert',SETTINGS.alertShortage!==false)}</div>
         <div class="fld"><label>🔔 صوت تنبيه عند وصول طلب جديد <button onclick="playChime(false)" style="margin-right:6px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--gold2);border-radius:9px;padding:3px 10px;font-family:inherit;font-size:11px;font-weight:700">جرّب الصوت</button></label>${tog('s_sound',SETTINGS.soundOn!==false)}</div>
-        <div class="fld"><label>رقم واتساب استقبال الطلبات</label><input id="setWa" dir="ltr" oninput="SETTINGS.waNumber=this.value" placeholder="+966 5X XXX XXXX" value="${SETTINGS.waNumber||''}" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;font-size:14px"></div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px">إعدادات الواتساب والبوت وربط أرقام الموظفات موجودة في شاشة «المحادثات».</div>
         <button class="btn ok" style="width:100%;margin-top:4px" onclick="saveSettings()">حفظ الإعدادات</button>
-      </div></div>
-      <div class="card"><div class="ch"><h3>صلاحيات ووصول</h3></div><div class="cb">
-        <div class="alert"><div class="ab" style="background:var(--gold-soft);color:var(--gold2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg></div><div><div class="at">بيانات الموظفات (إيميل/جوال)</div><div class="as">الإضافة والتعديل — صلاحية الأدمن فقط</div></div></div>
-        <div class="alert"><div class="ab" style="background:var(--excb);color:var(--exc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M15 8a3 3 0 1 0 0-.1M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></svg></div><div><div class="at">أدوار النظام</div><div class="as">أدمن · مشرف وردية · مساعد مشرف · موظفة</div></div></div>
-        <div class="alert"><div class="ab" style="background:var(--okb);color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="at">إدارة المستخدمين</div><div class="as">من شاشة «المستخدمون والصلاحيات» — إضافة حساب وتحديد الدور</div></div></div>
       </div></div>
     </div>`;
   const bind=(id,key,fn)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS[key]=fn(b.dataset.v);RENDER.settings();});
-  bind('s_dur','dur',Number);bind('s_course','courseDur',Number);bind('s_max','max',Number);bind('s_fl','floaters',Number);
-  const bindW=(id,t)=>$$('#'+id+' button').forEach(b=>b.onclick=()=>{SETTINGS.waDur=SETTINGS.waDur||{};SETTINGS.waDur[t]=Number(b.dataset.v);RENDER.settings();});
-  bindW('wd_break','break');bindW('wd_wc','wc');bindW('wd_leave','leave');
-  bind('s_late','lateGrace',Number);bind('s_abs','absenceAfter',Number);
-  bind('s_rot','autoRotate',v=>v==='1');bind('s_alert','alertShortage',v=>v==='1');bind('s_sound','soundOn',v=>v==='1');
+  bind('s_dur','dur',Number);bind('s_wc','wcDur',Number);bind('s_mbrk','maxBreaks',Number);bind('s_mwc','maxWC',Number);bind('s_fl','floaters',Number);
+  bind('s_alert','alertShortage',v=>v==='1');bind('s_sound','soundOn',v=>v==='1');
 };
 
 /* ============ مقترحات التطوير ============ */
@@ -1319,7 +1301,7 @@ RENDER.ideas=()=>{
 /* ============ CLOCK / BADGES / BOOT ============ */
 function t12h(d){let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap;}
 function fmtDur(ms){const sec=Math.max(0,Math.floor(ms/1000));const m=Math.floor(sec/60);return pad(m)+':'+pad(sec%60);}
-function outDurFor(st){return st==='wc'?(SETTINGS.courseDur||60):(SETTINGS.dur||30);}
+function outDurFor(st){return st==='wc'?(SETTINGS.wcDur||30):(SETTINGS.dur||30);}
 function outNow(){const wk=LW(),cs=curShift(),F=field(wk,cs);const res=[];F.forEach((L,li)=>{if(L.pool)return;L.staff.forEach((m,si)=>{const st=getStat(wk,cs,li,si);if(['brk','wc','exc'].includes(st)){const key=sk(wk,cs,li,si);const out=OUTAT[key];const outT=out?new Date(out):null;const dur=outDurFor(st);const ret=outT?new Date(outT.getTime()+dur*60000):null;res.push({name:m.n,loc:L.loc,st,outT,ret});}});});return res;}
 function outCardHTML(){const list=outNow();const max=SETTINGS.max;const tl={brk:'بريك',wc:'دورات',exc:'استئذان'};
   const body=list.length?list.map(o=>`<div class="out-item" data-ret="${o.ret?o.ret.toISOString():''}" style="display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;margin-bottom:8px"><div style="width:36px;height:36px;border-radius:10px;background:var(--brkb);color:var(--brk);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none">${initials(o.name)}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">${o.name} <span class="chip c-brk" style="font-size:9.5px">${tl[o.st]||o.st}</span></div><div style="font-size:11px;color:var(--muted);margin-top:4px">${o.loc} · طلعت ${o.outT?t12h(o.outT):'—'}${o.ret?' · يرجع '+t12h(o.ret):''}</div></div><div class="out-rem" style="font-variant-numeric:tabular-nums;font-weight:900;font-size:15px;color:var(--ok);flex:none">--:--</div></div>`).join(''):'<div style="color:var(--muted);font-size:12.5px;padding:6px">ما فيه أحد خارج الموقع مؤقتاً ✓</div>';

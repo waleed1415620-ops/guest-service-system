@@ -348,12 +348,22 @@ button{font-family:inherit;cursor:pointer}
 <style>.spin{width:40px;height:40px;border:3px solid rgba(216,180,90,.2);border-top-color:#f0d388;border-radius:50%;animation:gspin 1s linear infinite;margin:0 auto}@keyframes gspin{to{transform:rotate(360deg)}}</style>
 <div id="bootLoader" style="position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:radial-gradient(1200px 700px at 50% -10%,rgba(216,180,90,.10),transparent 60%),linear-gradient(160deg,#14110c,#0b0905)"><div style="text-align:center"><div class="spin"></div><div style="color:#7d968c;margin-top:15px;font-weight:700">جارٍ تحميل نظام خدمة الضيف…</div></div></div>
 <div id="loginWrap" class="loginWrap" style="display:none">
-  <form class="loginCard" onsubmit="doLogin();return false">
+  <form class="loginCard" onsubmit="onLoginSubmit();return false">
     <div class="loginLogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="13.5" width="4.5" height="6.5" rx="2.2"/><rect x="17" y="13.5" width="4.5" height="6.5" rx="2.2"/><path d="M18 20a3.2 3.2 0 0 1-3.2 3.2H13"/></svg></div>
     <h1 class="gold-txt" style="font-family:'Segoe UI',system-ui,sans-serif;letter-spacing:.5px">Guest Service</h1>
     <div class="loginSub">تسجيل الدخول للمتابعة</div>
-    <div class="loginField"><label>البريد الإلكتروني</label><input id="loginEmail" type="email" dir="ltr" autocomplete="username" placeholder="you@example.com"></div>
-    <div class="loginField"><label>كلمة المرور</label><input id="loginPass" type="password" dir="ltr" autocomplete="current-password" placeholder="********"></div>
+    <div id="loginTabs" style="display:flex;gap:5px;margin-bottom:13px;background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:12px;padding:4px">
+      <button type="button" id="tabEmail" onclick="setLoginMode('email')" style="flex:1;padding:9px;border:none;border-radius:9px;background:var(--gold-soft);color:var(--gold2);font-family:inherit;font-weight:800;font-size:13px;cursor:pointer">البريد الإلكتروني</button>
+      <button type="button" id="tabPhone" onclick="setLoginMode('phone')" style="flex:1;padding:9px;border:none;border-radius:9px;background:transparent;color:var(--muted);font-family:inherit;font-weight:800;font-size:13px;cursor:pointer">رقم الجوال</button>
+    </div>
+    <div id="emailFields">
+      <div class="loginField"><label>البريد الإلكتروني</label><input id="loginEmail" type="email" dir="ltr" autocomplete="username" placeholder="you@example.com"></div>
+      <div class="loginField"><label>كلمة المرور</label><input id="loginPass" type="password" dir="ltr" autocomplete="current-password" placeholder="********"></div>
+    </div>
+    <div id="phoneFields" style="display:none">
+      <div class="loginField"><label>رقم الجوال</label><input id="loginPhone" type="tel" dir="ltr" inputmode="numeric" placeholder="05xxxxxxxx"></div>
+      <div id="phoneCodeField" class="loginField" style="display:none"><label>رمز الدخول (وصلك في الواتساب)</label><input id="loginPhoneCode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="• • • • • •" style="text-align:center;letter-spacing:8px;font-size:18px"></div>
+    </div>
     <button id="loginBtn" class="loginBtn" type="submit">تسجيل الدخول</button>
     <div id="loginMsg" class="loginMsg"></div>
   </form>
@@ -1210,6 +1220,28 @@ async function doLogin(){
   }else{res=await sb.auth.signInWithPassword({email,password:pass}); if(!res.error){afterLogin(email);return;}}
   msg.style.color='var(--abs)';msg.textContent=authErr(res.error);
 }
+let LOGIN_MODE='email', PHONE_SENT=false;
+function setLoginMode(m){LOGIN_MODE=m;PHONE_SENT=false;const em=$('#emailFields'),ph=$('#phoneFields'),cf=$('#phoneCodeField'),msg=$('#loginMsg');
+  $('#tabEmail').style.background=m==='email'?'var(--gold-soft)':'transparent';$('#tabEmail').style.color=m==='email'?'var(--gold2)':'var(--muted)';
+  $('#tabPhone').style.background=m==='phone'?'var(--gold-soft)':'transparent';$('#tabPhone').style.color=m==='phone'?'var(--gold2)':'var(--muted)';
+  if(em)em.style.display=m==='email'?'':'none';if(ph)ph.style.display=m==='phone'?'':'none';if(cf)cf.style.display='none';
+  const b=$('#loginBtn');if(b)b.textContent=m==='phone'?'إرسال الكود':'تسجيل الدخول';if(msg)msg.textContent='';}
+function onLoginSubmit(){if(LOGIN_MODE==='email'){doLogin();}else{if(!PHONE_SENT)sendPhoneCode();else verifyPhoneCode();}}
+async function sendPhoneCode(){const phone=(($('#loginPhone')||{}).value||'').replace(/\D/g,'');const msg=$('#loginMsg');
+  if(phone.length<9){msg.style.color='var(--abs)';msg.textContent='اكتب رقم جوال صحيح';return;}
+  msg.style.color='var(--muted)';msg.textContent='جارٍ إرسال الكود...';
+  try{await sb.functions.invoke('phone-login-start',{body:{phone}});}catch(e){}
+  PHONE_SENT=true;const cf=$('#phoneCodeField');if(cf)cf.style.display='';const b=$('#loginBtn');if(b)b.textContent='دخول';msg.style.color='var(--gold2)';msg.textContent='إذا كان رقمك مسجّلاً، وصلك كود في الواتساب — اكتبه هنا.';try{$('#loginPhoneCode').focus();}catch(e){}}
+async function verifyPhoneCode(){const phone=(($('#loginPhone')||{}).value||'').replace(/\D/g,'');const code=(($('#loginPhoneCode')||{}).value||'').replace(/\D/g,'');const msg=$('#loginMsg');
+  if(code.length!==6){msg.style.color='var(--abs)';msg.textContent='اكتب الرمز المكوّن من 6 أرقام';return;}
+  msg.style.color='var(--muted)';msg.textContent='لحظة...';
+  let r;try{r=await sb.functions.invoke('phone-login-verify',{body:{phone,code}});}catch(e){msg.style.color='var(--abs)';msg.textContent='تعذّر التحقق — حاول مرة أخرى';return;}
+  const d=r&&r.data;
+  if(!d||!d.ok||!d.email||!d.otp){msg.style.color='var(--abs)';msg.textContent=(d&&d.error==='invalid_code')?'الرمز غير صحيح أو منتهي':'تعذّر الدخول — تأكد من الرقم والرمز';return;}
+  const v=await sb.auth.verifyOtp({email:d.email,token:d.otp,type:'email'});
+  if(v.error){msg.style.color='var(--abs)';msg.textContent='تعذّر إنشاء الجلسة — حاول مرة أخرى';return;}
+  try{startApp();}catch(e){}
+}
 // رمز تحقق عند الدخول — لرقم الأدمن فقط، والموظفون يدخلون مباشرة
 let _otp={code:'',exp:0,phone:'',sending:false,nextResend:0,timer:null};
 function otpLSsave(){try{localStorage.setItem('gs_otp',JSON.stringify({code:_otp.code,exp:_otp.exp,phone:_otp.phone,nextResend:_otp.nextResend}));}catch(e){}}
@@ -1289,6 +1321,7 @@ RENDER.users=()=>{
       <div class="card"><div class="ch"><h3>إضافة مستخدم</h3></div><div class="cb">
         <div class="fld"><label>الاسم</label><input id="uName" autocomplete="off" name="u_nm_nofill" placeholder="اسم الموظفة أو المشرف"></div>
         <div class="fld"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" autocomplete="off" name="u_em_nofill" readonly onfocus="this.removeAttribute('readonly')" placeholder="name@example.com"></div>
+        <div class="fld"><label>رقم الجوال (للدخول بالجوال عبر الواتساب)</label><input id="uPhone" type="tel" dir="ltr" inputmode="numeric" autocomplete="off" name="u_ph_nofill" readonly onfocus="this.removeAttribute('readonly')" placeholder="05xxxxxxxx"></div>
         <div class="fld"><label>كلمة المرور</label><input id="uPass" type="text" dir="ltr" autocomplete="new-password" name="u_pw_nofill" readonly onfocus="this.removeAttribute('readonly')" placeholder="6 أحرف على الأقل"></div>
         <div class="fld"><label>الصلاحية</label><select id="uRole"><option value="employee">موظفة</option><option value="supervisor">مشرف/ة</option><option value="admin">مدير (كامل الصلاحيات)</option></select></div>
         <button class="btn ok" style="width:100%" onclick="createUserAdmin()">+ إنشاء المستخدم</button>
@@ -1300,14 +1333,16 @@ RENDER.users=()=>{
 };
 async function loadUsers(){const el=$('#uList');if(!el)return;const{data,error}=await sb.from('profiles').select('id,name,role').order('role');if(error){el.innerHTML=`<div style="color:var(--abs);font-size:13px">تعذّر التحميل: ${error.message}</div>`;return;}
   el.innerHTML=(data||[]).map(u=>`<div class="emp"><div class="av">${initials(u.name||'؟').split(' ').join('')}</div><div style="flex:1;min-width:0"><div class="en">${u.name||'—'}</div><div class="el">${ROLEAR[u.role]||u.role}</div></div><select onchange="updateRole('${u.id}',this.value)" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-weight:700;font-size:12px"><option value="employee"${u.role==='employee'?' selected':''}>موظفة</option><option value="supervisor"${u.role==='supervisor'?' selected':''}>مشرف/ة</option><option value="admin"${u.role==='admin'?' selected':''}>مدير</option></select></div>`).join('')||'<div style="color:var(--muted);font-size:13px">لا يوجد مستخدمون بعد</div>';}
-async function createUserAdmin(){const name=$('#uName').value.trim(),email=$('#uEmail').value.trim(),pass=$('#uPass').value,role=$('#uRole').value,msg=$('#uMsg');
+async function createUserAdmin(){const name=$('#uName').value.trim(),email=$('#uEmail').value.trim(),pass=$('#uPass').value,role=$('#uRole').value,phone=(($('#uPhone')||{}).value||'').replace(/\D/g,''),msg=$('#uMsg');
   if(!name||!email||!pass){msg.style.color='var(--abs)';msg.textContent='اكمل الاسم والبريد وكلمة المرور';return;}
   if(pass.length<6){msg.style.color='var(--abs)';msg.textContent='كلمة المرور 6 أحرف على الأقل';return;}
   msg.style.color='var(--muted)';msg.textContent='لحظة...';
-  const{error}=await sbAdmin.auth.signUp({email,password:pass,options:{data:{name,role}}});
+  const{data:suData,error}=await sbAdmin.auth.signUp({email,password:pass,options:{data:{name,role}}});
   if(error){msg.style.color='var(--abs)';msg.textContent='تعذّر الإنشاء: '+authErr(error);return;}
-  msg.style.color='var(--ok)';msg.textContent='تم إنشاء «'+name+'» ✓ تقدر تدخل الآن بالبريد وكلمة المرور مباشرة';
-  $('#uName').value='';$('#uEmail').value='';$('#uPass').value='';
+  const uid=suData&&suData.user&&suData.user.id;
+  if(uid&&phone){for(let i=0;i<3;i++){try{const up=await sb.from('profiles').update({phone}).eq('id',uid);if(!up.error)break;}catch(e){}await new Promise(r=>setTimeout(r,500));}}
+  msg.style.color='var(--ok)';msg.textContent='تم إنشاء «'+name+'» ✓ يدخل بالبريد وكلمة المرور'+(phone?'، أو بالجوال '+phone+' عبر الواتساب':'');
+  $('#uName').value='';$('#uEmail').value='';$('#uPass').value='';if($('#uPhone'))$('#uPhone').value='';
   setTimeout(loadUsers,700);}
 async function updateRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error){toast('تعذّر تغيير الصلاحية: '+error.message,'abs');}else{toast('تم تحديث الصلاحية → '+(ROLEAR[role]||role),'ok');loadUsers();}}
 async function ensureEMP(){ if(!EMP.length){const{data}=await sb.from('employees').select('id,name,company,phone,shift,rest_day').order('shift').order('name');EMP=data||[];} }

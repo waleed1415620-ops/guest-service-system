@@ -891,7 +891,6 @@ async function submitReport(){if(!(CURRENT_ROLE==='admin'||CURRENT_ROLE==='super
 async function createHandover(){const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const g=id=>+((document.getElementById(id)||{}).value||0);const note=(document.getElementById('hoNote')||{}).value||'';const toShift=+((document.getElementById('hoTo')||{}).value||0);const r=await sb.from('handovers').insert({day:todayStr(),from_shift:curShift(),to_shift:toShift,from_user:me,zebra:g('hoZ'),bravo:g('hoB'),cables:g('hoC'),chargers:g('hoCh'),note,status:'pending'});if(r.error){toast('تعذّر التسليم: '+r.error.message,'abs');return;}await loadHandovers();drawReport();toast('تم تسليم العهدة — بانتظار قبول الوردية التالية','ok');}
 async function acceptHandover(id){const me=document.querySelector('#btnProfile .n')?.textContent||'المشرف';const r=await sb.from('handovers').update({status:'accepted',accepted_by:me,accepted_at:new Date().toISOString()}).eq('id',id);if(r.error){toast('تعذّر القبول: '+r.error.message,'abs');return;}await loadHandovers();drawReport();toast('تم قبول واستلام العهدة ✓','ok');}
 function drawReport(){
-  const info=shiftInfo(LW(),curShift());const supN=info.sup?info.sup.staff[0].n:'—',asstN=info.asst?info.asst.staff[0].n:'—';
   const closed=DREPORT&&DREPORT.status==='closed';
   const fromMid=new Date(todayStr()+'T00:00:00');
   const violToday=VIOL.filter(v=>v.ts&&new Date(v.ts)>=fromMid).length;

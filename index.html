@@ -1252,17 +1252,17 @@ async function startLoginOtp(phone){
   await doSendOtp(phone);
 }
 async function pasteOtp(){const inp=$('#otpCode');const m=$('#otpMsg');
+  if(inp){try{inp.focus();inp.click();}catch(e){}}
   try{
-    const t=await navigator.clipboard.readText();
-    const groups=((t||'').match(/\d+/g))||[];
-    let code=groups.find(g=>g.length===6)||'';
-    if(!code){const all=groups.join('');code=all.slice(0,6);}
-    if(code.length===6){if(inp)inp.value=code;verifyOtp();}
-    else{if(m){m.textContent='ما لقيت رمزًا في الحافظة — اضغط «نسخ الرمز» على رسالة الواتساب أول، ثم ارجع واضغط «لصق الرمز».';m.style.color='var(--abs)';}}
-  }catch(e){
-    if(m){m.textContent='متصفحك ما سمح بالقراءة التلقائية — اضغط مطوّلاً داخل خانة الرمز واختر «لصق».';m.style.color='var(--abs)';}
-    try{if(inp)inp.focus();}catch(_){}
-  }}
+    if(navigator.clipboard&&navigator.clipboard.readText){
+      const t=await navigator.clipboard.readText();
+      const groups=((t||'').match(/\d+/g))||[];
+      let code=groups.find(g=>g.length===6)||groups.join('').slice(0,6);
+      if(code&&code.length>=4){if(inp){inp.value=code.slice(0,6);}if(code.length===6){verifyOtp();return;}if(m){m.textContent='';}return;}
+    }
+  }catch(e){}
+  if(m){m.textContent='اضغط داخل خانة الرمز ثم اختر «لصق» من القائمة — أو انسخ الرمز من زر «نسخ الرمز» في الواتساب أولاً.';m.style.color='var(--gold2)';}
+}
 function verifyOtp(){
   const v=(($('#otpCode')||{}).value||'').replace(/\D/g,''); const m=$('#otpMsg');
   if(!_otp.code){if(m){m.textContent='اطلب رمزًا جديدًا';m.style.color='var(--abs)';}return;}

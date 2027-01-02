@@ -84,7 +84,7 @@ button{font-family:inherit;cursor:pointer}
 .nav.active::before{content:"";position:absolute;left:-14px;top:15px;bottom:15px;width:4px;border-radius:4px;background:linear-gradient(var(--gold2),var(--gold-deep));box-shadow:0 0 12px var(--gold)}
 .nav .badge{position:absolute;top:5px;right:11px;background:linear-gradient(145deg,#ff8080,var(--abs));color:#fff;border-radius:999px;font-size:10px;font-weight:900;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;box-shadow:0 2px 8px rgba(255,80,80,.5)}
 /* Main */
-.main{grid-row:2/3;grid-column:2/3;overflow-y:auto;padding:22px 24px 44px}
+.main{grid-row:2/3;grid-column:2/3;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding:22px 24px 44px}
 .view{display:none;animation:fade .3s ease}
 .view.show{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -94,6 +94,9 @@ button{font-family:inherit;cursor:pointer}
 .vhead p{margin:4px 0 0;color:var(--muted);font-size:13px}
 .demo{display:inline-block;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;margin-right:9px;vertical-align:middle;
   background:var(--gold-soft);border:1px solid rgba(216,180,90,.3);color:var(--gold2)}
+.live{display:inline-block;font-size:11px;font-weight:900;padding:3px 11px;border-radius:999px;margin-right:9px;vertical-align:middle;
+  background:rgba(78,227,154,.14);border:1px solid rgba(78,227,154,.45);color:#4ee39a;animation:liveBlink 1.3s ease-in-out infinite}
+@keyframes liveBlink{0%,100%{opacity:1}50%{opacity:.3}}
 /* KPIs */
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:13px;margin-bottom:20px}
 .kpi{border-radius:18px;padding:16px 16px 15px;position:relative;overflow:hidden;
@@ -200,7 +203,7 @@ button{font-family:inherit;cursor:pointer}
 /* Tracking */
 .map-wrap{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--glow)}
 .map{display:block;width:100%;height:auto}
-.dev{position:absolute;transform:translate(50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;transition:right 1.6s linear,top 1.6s linear}
+.dev{position:absolute;transform:translate(50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;transition:right 1.6s linear,top 1.6s linear;pointer-events:none}
 .dev .ping{width:18px;height:18px;border-radius:50%;border:3px solid #0a1b14;position:relative}
 .dev.on .ping{background:var(--ok);box-shadow:0 0 12px var(--ok)} .dev.off .ping{background:#64748b}
 .dev.on .ping::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--ok);opacity:.6;animation:ping 1.8s ease-out infinite}
@@ -268,8 +271,8 @@ button{font-family:inherit;cursor:pointer}
 .seg button.on{background:linear-gradient(145deg,var(--gold2),var(--gold-deep));color:#1a1205;border-color:var(--gold)}
 @media(max-width:980px){.app{grid-template-columns:82px 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.split{grid-template-columns:1fr}.shiftcards{grid-template-columns:1fr}}
 @media(max-width:620px){
-  .app{grid-template-columns:1fr;grid-template-rows:calc(52px + env(safe-area-inset-top)) 1fr calc(54px + env(safe-area-inset-bottom));height:100dvh;height:100svh}
-  .top{grid-column:1/2;padding:env(safe-area-inset-top) 12px 0}
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr calc(54px + env(safe-area-inset-bottom));height:100dvh;height:100svh}
+  .top{grid-column:1/2;padding:max(env(safe-area-inset-top),42px) 12px 9px}
   .brand{gap:8px;min-width:0}.brand .sub{display:none}.brand h1{font-size:15px;white-space:nowrap}
   .brand img{height:34px!important}
   .logo{width:34px;height:34px}.logo svg{width:19px;height:19px}
@@ -649,7 +652,7 @@ RENDER.dashboard=()=>{
     }
   }
   $('#v-dashboard').innerHTML=`
-    <div class="vhead"><div><h2>الرئيسية <span class="demo">${scen?'🧪 محاكاة':'● مباشر'}</span></h2><p>${hd}</p></div>
+    <div class="vhead"><div><h2>الرئيسية ${scen?'<span class="demo">🧪 محاكاة</span>':'<span class="live">● مباشر</span>'}</h2><p>${hd}</p></div>
       <span class="chip ${scen?'c-off':'c-ok'}" style="font-size:12.5px">${scen?'تحقّق من الجدول':nowStr()+' · يُحدّث مباشرة'}</span></div>
     ${scenBar}
     <div class="kpis" style="grid-template-columns:repeat(6,1fr)">
@@ -866,8 +869,8 @@ const DEVICES=[
 ];
 RENDER.tracking=()=>{
   const info=shiftInfo(LW(),curShift());
-  DEVICES[0].nm='جهاز '+(info.sup?info.sup.staff[0].n:'المشرف');
-  DEVICES[1].nm='جهاز '+(info.asst?info.asst.staff[0].n:'المساعد');
+  DEVICES[0].nm='جهاز '+((info.sup&&info.sup.staff&&info.sup.staff[0])?info.sup.staff[0].n:'المشرف');
+  DEVICES[1].nm='جهاز '+((info.asst&&info.asst.staff&&info.asst.staff[0])?info.asst.staff[0].n:'المساعد');
   const devs=DEVICES.map((d,i)=>`<div class="dev ${d.st}" style="right:${d.x}%;top:${d.y}%" id="dev${i}"><span class="ping"></span><span class="nm">${d.nm.replace('جهاز ','')}</span></div>`).join('');
   const list=DEVICES.map(d=>{const tag=d.state==='mv'?['st-mv','يتحرك — في جولة']:d.state==='still'?['st-still','متوقف بمكانه']:['st-off','غير متصل'];
     return `<div class="d"><span class="statdot" style="background:${d.st==='on'?'var(--ok)':'#64748b'};color:${d.st==='on'?'var(--ok)':'#64748b'}"></span><div><div class="nm">${d.nm}</div><div class="st">آخر تحديث: ${d.st==='on'?'الآن':'قبل 14 د'}</div></div><span class="statetag ${tag[0]}">${tag[1]}</span><span class="batt">🔋 ${d.batt}%</span></div>`;}).join('');

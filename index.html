@@ -1290,7 +1290,7 @@ function empCompanies(){return [...new Set(EMP.map(e=>e.company).filter(Boolean)
 function empPeriodRange(){const now=new Date();let from=null,to=null;if(EMPPERIOD==='today'){from=new Date(now.getFullYear(),now.getMonth(),now.getDate());}else if(EMPPERIOD==='7'){from=new Date(now.getTime()-7*864e5);}else if(EMPPERIOD==='30'){from=new Date(now.getTime()-30*864e5);}else if(EMPPERIOD==='custom'){if(EMPFROM)from=new Date(EMPFROM+'T00:00:00');if(EMPTO)to=new Date(EMPTO+'T23:59:59');}return {from,to};}
 function inRng(ts,rng){if(!rng||(!rng.from&&!rng.to))return true;if(!ts)return true;const d=new Date(ts);if(rng.from&&d<rng.from)return false;if(rng.to&&d>rng.to)return false;return true;}
 function drawEmpShell(){const sh=empShifts();const cos=empCompanies();const showTabs=(CURRENT_ROLE==='admin'||!CURRENT_SHIFT);const DIN='style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:12.5px"';const periods=[['all','الكل'],['today','اليوم'],['7','آخر 7 أيام'],['30','آخر 30 يوم'],['custom','من–إلى']];const flts=[['all','الكل'],['low','تقييم منخفض'],['viol','عندها مخالفات'],['late','تأخيرات'],['withdraw','انسحابات']];
-  $('#v-employees').innerHTML=`<div class="vhead"><div><h2>ملف الموظفين</h2><p>كل الموظفين مرتّبين حسب الوردية — اسحب الكشف أو ارفع كشف الحضور والانصراف</p></div></div>
+  $('#v-employees').innerHTML=`<div class="vhead"><div><h2>ملف الموظفين</h2></div></div>
     <div class="capbar" style="flex-wrap:wrap;gap:10px;margin-bottom:14px">
       <input id="empSearch" type="search" name="emp_q_nofill" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" value="${EMPQ}" oninput="EMPQ=this.value;fillEmp()" placeholder="بحث بالاسم…" style="flex:1;min-width:160px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:11px;padding:10px 13px;font-family:inherit">
       <button class="btn ok" onclick="exportEmployees()">⬇ سحب كشف (Excel)</button>
@@ -1299,10 +1299,10 @@ function drawEmpShell(){const sh=empShifts();const cos=empCompanies();const show
     <div class="capbar" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:center">
       <label class="fsel">الشركة<select onchange="EMPCO=this.value;fillEmp()"><option value="">كل الشركات</option>${cos.map(c=>`<option ${EMPCO===c?'selected':''}>${c}</option>`).join('')}</select></label>
       <label class="fsel">الفترة<select onchange="EMPPERIOD=this.value;drawEmpShell()">${periods.map(([k,t])=>`<option value="${k}" ${EMPPERIOD===k?'selected':''}>${t}</option>`).join('')}</select></label>
-      <label class="fsel">التصنيف<select onchange="EMPFLT=this.value;fillEmp()">${flts.map(([k,t])=>`<option value="${k}" ${EMPFLT===k?'selected':''}>${t}</option>`).join('')}</select></label>
       ${EMPPERIOD==='custom'?`<label class="fsel">من<input type="date" value="${EMPFROM}" onchange="EMPFROM=this.value;fillEmp()"></label><label class="fsel">إلى<input type="date" value="${EMPTO}" onchange="EMPTO=this.value;fillEmp()"></label>`:''}
+      <label class="fsel">التصنيف<select onchange="EMPFLT=this.value;fillEmp()">${flts.map(([k,t])=>`<option value="${k}" ${EMPFLT===k?'selected':''}>${t}</option>`).join('')}</select></label>
     </div>
-    ${showTabs?`<div style="margin-bottom:14px"><div class="seg">${sh.map(s=>`<button class="${EMPSH===s.id?'on':''}" onclick="EMPSH=${s.id};drawEmpShell()">${s.name}</button>`).join('')}</div></div>`:''}
+    ${showTabs?`<div style="margin-bottom:14px"><div class="seg" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${sh.map(s=>`<button class="${EMPSH===s.id?'on':''}" style="padding:9px 4px;font-size:12px" onclick="EMPSH=${s.id};drawEmpShell()">${s.name.replace('الوردية ','')}</button>`).join('')}</div></div>`:''}
     <div class="card"><div class="ch"><h3>القائمة <span id="empCount" style="color:var(--muted);font-weight:600;font-size:13px"></span></h3>${Object.keys(ATT).length?`<button class="chlink" onclick="ATT={};drawEmpShell()">مسح كشف الحضور</button>`:''}</div><div class="cb" style="padding:4px;overflow-x:auto"><table class="vtable"><thead><tr><th>الاسم</th><th>الشركة</th><th>الجوال</th><th>الراحة</th><th>الوردية</th><th>التقييم</th><th>المخالفات</th><th>الحضور</th></tr></thead><tbody id="empBody"></tbody></table></div></div>`;
   fillEmp();
 }

@@ -261,6 +261,9 @@ button{font-family:inherit;cursor:pointer}
 .fld select,.fld input,.fld textarea{width:100%;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text);border-radius:11px;padding:11px 13px;font-family:inherit;font-size:14px}
 .fld select option{background:#0f231b}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
+.fsel{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.fsel select,.fsel input{border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);border-radius:10px;padding:8px 11px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.fsel select{min-width:120px}
 .seg button{border:1px solid var(--line2);background:rgba(255,255,255,.03);border-radius:11px;padding:9px 15px;font-weight:800;font-size:13px;color:var(--muted)}
 .seg button.on{background:linear-gradient(145deg,var(--gold2),var(--gold-deep));color:#1a1205;border-color:var(--gold)}
 @media(max-width:980px){.app{grid-template-columns:82px 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.split{grid-template-columns:1fr}.shiftcards{grid-template-columns:1fr}}
@@ -496,7 +499,7 @@ let BSH=1;  // وردية مخطّط البريك
 const STAT={};
 let OUTAT={};
 let REQS=[], VIOL=[];
-let VFType='all', VFFrom='', VFTo=''; let _vLast=0;
+let VFType='all', VFFrom='', VFTo='', VPERIOD='all'; let _vLast=0;
 let SETTINGS={dur:30,max:4,floaters:2,courseDur:60,lateGrace:10,absenceAfter:45,waNumber:'',autoRotate:true,alertShortage:true,soundOn:true,wa:{phone:'',phoneId:'',botOn:false,signOn:false,covOn:false}};
 let CHK=[false,false,false];let SIGN=[false,false];
 
@@ -967,7 +970,7 @@ function openEmpCard(n){CUR_EMP=n;const e=EMP.find(x=>x.name===n)||{name:n};$('#
  const okCnt=myOut.filter(r=>r.status==='approved').length;
  const breakBlock=`<div style="font-weight:800;margin:14px 0 9px">سجل الخروجات ${myOut.length?'('+okCnt+' موافقة / '+myOut.length+' طلب)':''}</div>`+(myOut.length?myOut.map(r=>{const st=r.status;const stC=st==='approved'?'var(--ok)':st==='rejected'?'var(--abs)':'var(--gold2)';const stT=st==='approved'?'موافق':st==='rejected'?'مرفوض':'معلّق';const out=r.out_at?fmtAt(r.out_at):(st==='approved'&&r.decided_at?fmtAt(r.decided_at):'—');const back=r.back_at?fmtAt(r.back_at):(st==='approved'?'لم ترجع بعد':'—');const dur=r.duration_min!=null?(' · '+r.duration_min+' د'):'';const appr=r.approved_by?(' · وافق: '+r.approved_by+(r.approver_role==='admin'?' (مدير)':r.approver_role==='supervisor'?' (مشرف)':'')):'';return `<div style="border:1px solid var(--line2);border-radius:11px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${WTYPE[r.type]||r.type}${r.loc?' · 📍'+r.loc:''}</b><span style="color:${stC};font-weight:800;font-size:12px">${stT}</span></div><div style="font-size:11.5px;color:var(--muted);margin-top:4px">طلب: ${fmtAt(r.created_at)}${st==='approved'?(' · خرجت: '+out+' · رجعت: '+back+dur):''}${appr}${r.covered_by?' · غطّتها: '+r.covered_by:''}</div></div>`;}).join(''):'<div style="color:var(--muted);font-size:12.5px;margin-bottom:8px">لا توجد خروجات مسجّلة</div>');
  $('#empCardBody').innerHTML=info+ratings+actions+'<hr style="border:none;border-top:1px solid var(--line2);margin:8px 0 2px">'+breakBlock+violBlock+evalBlock;openOv('ovEmp');}
-function setVPeriod(pp){const now=new Date();const iso=d=>d.toISOString().slice(0,10);if(pp==='all'){VFFrom='';VFTo='';}else if(pp==='today'){VFFrom=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()));VFTo='';}else if(pp==='7'){VFFrom=iso(new Date(now.getTime()-7*864e5));VFTo='';}else if(pp==='30'){VFFrom=iso(new Date(now.getTime()-30*864e5));VFTo='';}RENDER.violations();}
+function setVPeriod(pp){VPERIOD=pp;const now=new Date();const iso=d=>d.toISOString().slice(0,10);if(pp==='all'){VFFrom='';VFTo='';}else if(pp==='today'){VFFrom=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()));VFTo='';}else if(pp==='7'){VFFrom=iso(new Date(now.getTime()-7*864e5));VFTo='';}else if(pp==='30'){VFFrom=iso(new Date(now.getTime()-30*864e5));VFTo='';}RENDER.violations();}
 RENDER.violations=()=>{
   const _now=Date.now();if(_now-_vLast>2500){_vLast=_now;loadVIOL().then(()=>{try{if($('#v-violations')&&$('#v-violations').classList.contains('show'))RENDER.violations();}catch(e){}});}
   const sl={low:'منخفضة',mid:'متوسطة',high:'عالية'};
@@ -979,11 +982,12 @@ RENDER.violations=()=>{
   const topCards=top.length?top.map((o,idx)=>{const parts=[];if(o.late)parts.push('تأخير '+o.late);if(o.wd)parts.push('انسحاب '+o.wd);if(o.brk)parts.push('بريك '+o.brk);if(o.comp)parts.push('شكاوى '+o.comp);if(o.other)parts.push('أخرى '+o.other);return `<div class="idea" style="padding:13px;margin:0"><div class="ic" style="background:${idx===0?'var(--absb)':'var(--gold-soft)'};color:${idx===0?'var(--abs)':'var(--gold2)'};font-weight:900;font-size:16px">${o.total}</div><div style="flex:1;min-width:0"><h4 style="margin:0 0 3px">${o.n}</h4><p style="margin:0">${parts.join(' · ')}</p></div><button onclick="showEmpViol('${o.n}')" class="chlink" style="align-self:center">عرض</button></div>`;}).join(''):'<div style="color:var(--muted);font-size:13px;padding:8px">لا مخالفات ضمن الفلتر الحالي ✓</div>';
   const rows=filtered.map(v=>{const closed=v.status==='closed';return `<tr><td><b>${v.emp}</b></td><td>${v.type}</td><td><span class="sev ${v.sev}">${sl[v.sev]||v.sev}</span></td><td style="color:var(--muted)">${v.note}</td><td>${vstatChip(v.status)}${v.ack?' <span style="color:var(--st-full);font-size:10px;font-weight:800">✍</span>':''}</td><td style="color:var(--muted)">${v.action||'—'}</td><td style="color:var(--muted);font-variant-numeric:tabular-nums">${v.at}</td><td><button class="btn no" style="padding:6px 11px" onclick="openManage('${v.id}')">تحديث</button></td></tr>`;}).join('');
   $('#v-violations').innerHTML=`<div class="vhead"><div><h2>المخالفات والشكاوى</h2><p>فلترة بالتاريخ والنوع، وترتيب الأكثر مخالفةً، مع الإغلاق وكتابة الإجراء المتخذ</p></div><button class="btn ok" onclick="openViol()">+ تسجيل مخالفة</button></div>
-    <div class="capbar" style="flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px">
-      <div class="seg">${[['all','الكل'],['today','اليوم'],['7','7 أيام'],['30','30 يوم']].map(([k,t])=>`<button onclick="setVPeriod('${k}')">${t}</button>`).join('')}</div>
-      <div style="display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)">من <input type="date" value="${VFFrom}" onchange="VFFrom=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"> إلى <input type="date" value="${VFTo}" onchange="VFTo=this.value;RENDER.violations()" style="border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);border-radius:9px;padding:7px 9px;font-family:inherit;font-size:12px"></div>
-      ${(VFFrom||VFTo)?`<button class="chlink" onclick="VFFrom='';VFTo='';RENDER.violations()">مسح التاريخ</button>`:''}
-      <div class="seg" style="margin-right:auto;flex-wrap:wrap">${types.map(t=>`<button class="${VFType===t.k?'on':''}" onclick="VFType='${t.k}';RENDER.violations()">${t.t}</button>`).join('')}</div>
+    <div class="capbar" style="flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px">
+      <label class="fsel">الفترة<select onchange="setVPeriod(this.value)">${[['all','الكل'],['today','اليوم'],['7','آخر 7 أيام'],['30','آخر 30 يوم']].map(([k,t])=>`<option value="${k}" ${VPERIOD===k?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="fsel">النوع<select onchange="VFType=this.value;RENDER.violations()">${types.map(t=>`<option value="${t.k}" ${VFType===t.k?'selected':''}>${t.t}</option>`).join('')}</select></label>
+      <label class="fsel">من<input type="date" value="${VFFrom}" onchange="VFFrom=this.value;VPERIOD='custom';RENDER.violations()"></label>
+      <label class="fsel">إلى<input type="date" value="${VFTo}" onchange="VFTo=this.value;VPERIOD='custom';RENDER.violations()"></label>
+      ${(VFFrom||VFTo)?`<button class="chlink" onclick="VFFrom='';VFTo='';VPERIOD='all';RENDER.violations()">مسح التاريخ</button>`:''}
     </div>
     <div class="card" style="margin-bottom:16px"><div class="ch"><h3>الأكثر مخالفةً <span style="color:var(--muted);font-weight:600;font-size:12px">· ${filtered.length} مخالفة ضمن الفلتر</span></h3></div><div class="cb"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:11px">${topCards}</div></div></div>
     <div class="card"><div class="ch"><h3>التفاصيل</h3></div><div class="cb" style="padding:4px;overflow-x:auto"><table class="vtable"><thead><tr><th>الموظفة</th><th>النوع</th><th>الدرجة</th><th>الملاحظة</th><th>الحالة</th><th>الإجراء المتخذ</th><th>التاريخ</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan=8 style="color:var(--muted);padding:16px">لا توجد مخالفات مسجّلة بعد.</td></tr>'}</tbody></table></div></div>`;
@@ -1286,10 +1290,10 @@ function drawEmpShell(){const sh=empShifts();const cos=empCompanies();const show
       <label class="btn" style="background:rgba(127,156,176,.12);border:1px solid rgba(127,156,176,.35);color:var(--wc);cursor:pointer;display:inline-flex;align-items:center">⬆ رفع كشف الحضور<input type="file" accept=".csv,.txt" style="display:none" onchange="importAttendance(this.files[0]);this.value=''"></label>
     </div>
     <div class="capbar" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:center">
-      <select onchange="EMPCO=this.value;fillEmp()" ${DIN}><option value="">كل الشركات</option>${cos.map(c=>`<option ${EMPCO===c?'selected':''}>${c}</option>`).join('')}</select>
-      <select onchange="EMPPERIOD=this.value;drawEmpShell()" ${DIN}>${periods.map(([k,t])=>`<option value="${k}" ${EMPPERIOD===k?'selected':''}>${t}</option>`).join('')}</select>
-      ${EMPPERIOD==='custom'?`<span style="font-size:12px;color:var(--muted)">من</span><input type="date" value="${EMPFROM}" onchange="EMPFROM=this.value;fillEmp()" ${DIN}><span style="font-size:12px;color:var(--muted)">إلى</span><input type="date" value="${EMPTO}" onchange="EMPTO=this.value;fillEmp()" ${DIN}>`:''}
-      <div class="seg" style="margin-right:auto;flex-wrap:wrap">${flts.map(([k,t])=>`<button class="${EMPFLT===k?'on':''}" onclick="EMPFLT='${k}';fillEmp()">${t}</button>`).join('')}</div>
+      <label class="fsel">الشركة<select onchange="EMPCO=this.value;fillEmp()"><option value="">كل الشركات</option>${cos.map(c=>`<option ${EMPCO===c?'selected':''}>${c}</option>`).join('')}</select></label>
+      <label class="fsel">الفترة<select onchange="EMPPERIOD=this.value;drawEmpShell()">${periods.map(([k,t])=>`<option value="${k}" ${EMPPERIOD===k?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="fsel">التصنيف<select onchange="EMPFLT=this.value;fillEmp()">${flts.map(([k,t])=>`<option value="${k}" ${EMPFLT===k?'selected':''}>${t}</option>`).join('')}</select></label>
+      ${EMPPERIOD==='custom'?`<label class="fsel">من<input type="date" value="${EMPFROM}" onchange="EMPFROM=this.value;fillEmp()"></label><label class="fsel">إلى<input type="date" value="${EMPTO}" onchange="EMPTO=this.value;fillEmp()"></label>`:''}
     </div>
     ${showTabs?`<div style="margin-bottom:14px"><div class="seg">${sh.map(s=>`<button class="${EMPSH===s.id?'on':''}" onclick="EMPSH=${s.id};drawEmpShell()">${s.name}</button>`).join('')}</div></div>`:''}
     <div class="card"><div class="ch"><h3>القائمة <span id="empCount" style="color:var(--muted);font-weight:600;font-size:13px"></span></h3>${Object.keys(ATT).length?`<button class="chlink" onclick="ATT={};drawEmpShell()">مسح كشف الحضور</button>`:''}</div><div class="cb" style="padding:4px;overflow-x:auto"><table class="vtable"><thead><tr><th>الاسم</th><th>الشركة</th><th>الجوال</th><th>الراحة</th><th>الوردية</th><th>التقييم</th><th>المخالفات</th><th>الحضور</th></tr></thead><tbody id="empBody"></tbody></table></div></div>`;
